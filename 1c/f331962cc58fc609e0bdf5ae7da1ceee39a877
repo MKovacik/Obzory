@@ -1,0 +1,21 @@
+src/preview.ts
+  s_8fce1bb0025429::t_00c5f79dcb0873 308,316,336,341
+src/main.ts
+  s_8fce1bb0025429::t_00c5f79dcb0873 287,296-299,304,310,360-363,368,426-428,506
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1cf331962cc58fc609e0bdf5ae7da1ceee39a877",
+  "prompts": {},
+  "sessions": {
+    "s_8fce1bb0025429": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2464f-339d-7d51-b0b1-254417277f4e",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Michal Kovacik <michal.kovacik@telekom.com>"
+    }
+  }
+}

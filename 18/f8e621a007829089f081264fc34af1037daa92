@@ -1,0 +1,45 @@
+src/assets/kaykit/sack.gltf
+  s_8fce1bb0025429::t_a3b428fbb886cb 1
+src/assets/kaykit/wheelbarrow.gltf
+  s_8fce1bb0025429::t_a3b428fbb886cb 1
+src/game.ts
+  s_8fce1bb0025429::t_1d9ac784526ad5 1,7-9,12-16,83-86,92-96,105,126,195,199
+  s_8fce1bb0025429::t_fe0d126a8e3301 87-91
+src/style.css
+  s_8fce1bb0025429::t_7afb803ad3717b 15,203,208,238,353
+  s_8fce1bb0025429::t_231d33dd9b1208 20-28,117,119,123-145,148,153-154,202,204-207,209-237,239-253,274-276,293-294,301-303,321-328,337,366-370,372-381,388-391
+src/preview.ts
+  s_8fce1bb0025429::t_7afb803ad3717b 39,92-95,101-102,133-136
+  s_8fce1bb0025429::t_ca9e3b44b56cb5 3,242
+  s_8fce1bb0025429::t_644b8f03c44c5c 2,7,11,15-38,40-51,66-67,81-82,87-88,98-100,103,107,116,190-191,194,197,199,201,233-241,243-258,284-296,314-319,324,341-342,344,349,354
+  s_8fce1bb0025429::t_5f1533caa3801f 227-230
+index.html
+  s_8fce1bb0025429::t_ca9e3b44b56cb5 23-37,42,45,49,56-58,64,67,95,103-110
+  s_8fce1bb0025429::t_19e58f332ef9b5 111-112
+src/main.ts
+  s_8fce1bb0025429::t_248db7a2d515ca 1,29,33-38,42-43,90,92-93,100-105,118-121,123-124,127,135,172-188,224-229,231-240,260-280,282-287,289,291-292,302-315,328-332,341,348,361-364,370,396,401-408,410,443,499-508,510
+  s_8fce1bb0025429::t_5f1533caa3801f 297-301
+  s_8fce1bb0025429::t_fe0d126a8e3301 122,230,281
+src/assets/kaykit/resource_lumber.gltf
+  s_8fce1bb0025429::t_a3b428fbb886cb 1
+src/events.ts
+  s_8fce1bb0025429::t_1d9ac784526ad5 24-25,39
+test/game.test.mjs
+  s_8fce1bb0025429::t_fe0d126a8e3301 88-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "18f8e621a007829089f081264fc34af1037daa92",
+  "prompts": {},
+  "sessions": {
+    "s_8fce1bb0025429": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2464f-339d-7d51-b0b1-254417277f4e",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Michal Kovacik <michal.kovacik@telekom.com>"
+    }
+  }
+}

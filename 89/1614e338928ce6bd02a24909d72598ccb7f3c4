@@ -1,0 +1,37 @@
+docs/architecture.md
+  s_8fce1bb0025429::t_3bcc78787e4639 15-16
+src/activity-routes.ts
+  s_8fce1bb0025429::t_530eca9a9e5634 76-81,94,102-107
+  s_8fce1bb0025429::t_6dd233c777e2f6 1-22,24-56,58-75,82-93,95-97,108-124
+  s_8fce1bb0025429::t_0f8e525510059b 23,57,98-101
+src/preview.ts
+  s_8fce1bb0025429::t_7dce922479fed4 8,11,79-82,108-110,141-144,165-188,190-191,275,278-280,408-416
+  s_8fce1bb0025429::t_948edb17da480e 276-277
+scripts/package-offline.mjs
+  s_8fce1bb0025429::t_7dce922479fed4 12-14
+src/assets/activity/LICENSE.txt
+  s_8fce1bb0025429::t_b14a080fd43971 1-13
+src/activity-models.ts
+  s_8fce1bb0025429::t_ae0038176e126c 1-26
+src/map-activity.ts
+  s_8fce1bb0025429::t_858f5ac7bd43bc 1-92
+test/activity-routes.test.mjs
+  s_8fce1bb0025429::t_3946bbc542d814 1-4,6-85,103-119
+  s_8fce1bb0025429::t_530eca9a9e5634 5,86-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "891614e338928ce6bd02a24909d72598ccb7f3c4",
+  "prompts": {},
+  "sessions": {
+    "s_8fce1bb0025429": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2464f-339d-7d51-b0b1-254417277f4e",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Michal Kovacik <michal.kovacik@telekom.com>"
+    }
+  }
+}

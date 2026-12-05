@@ -1,0 +1,43 @@
+test/game.test.mjs
+  s_8fce1bb0025429::t_12fd697492fa8a 128-148,151,155-156
+  s_8fce1bb0025429::t_b1886a3523cae1 149-150,152-154,248-276,363
+index.html
+  s_8fce1bb0025429::t_a9a795135e8878 92,172,177
+  s_8fce1bb0025429::t_18fd2d0cf0db30 109
+  s_8fce1bb0025429::t_49f1d90f6c1320 176
+src/main.ts
+  s_8fce1bb0025429::t_49f1d90f6c1320 4,85-97,99-102,104,106-108,117,163-164
+  s_8fce1bb0025429::t_b6dc1211b96b6d 98,103,105
+  s_8fce1bb0025429::t_a9a795135e8878 109-113,118-121,189,622,628,647-654
+  s_8fce1bb0025429::t_18fd2d0cf0db30 614-621,623-627,629-637,639,659
+src/style.css
+  s_8fce1bb0025429::t_a9a795135e8878 181-191
+  s_8fce1bb0025429::t_49f1d90f6c1320 340-341
+docs/settlement-economy.md
+  s_8fce1bb0025429::t_b6dc1211b96b6d 24,58-59
+docs/README.md
+  s_8fce1bb0025429::t_b6dc1211b96b6d 5
+src/save.ts
+  s_8fce1bb0025429::t_12fd697492fa8a 2,36,38,74
+src/game.ts
+  s_8fce1bb0025429::t_12fd697492fa8a 12-13,25
+  s_8fce1bb0025429::t_b1886a3523cae1 128-131,134-154,161-163,314-315,337-341
+docs/settlement-playtest.md
+  s_8fce1bb0025429::t_b6dc1211b96b6d 1-13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9cc44d0aff64ae3fc262ef69e071ae970e734669",
+  "prompts": {},
+  "sessions": {
+    "s_8fce1bb0025429": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2464f-339d-7d51-b0b1-254417277f4e",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Michal Kovacik <michal.kovacik@telekom.com>"
+    }
+  }
+}

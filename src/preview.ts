@@ -3,6 +3,7 @@ import {
   Object3D, OrthographicCamera, Plane, Raycaster, RingGeometry, Scene, Vector2, Vector3, WebGLRenderer, type Material,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import atlas from "./assets/kaykit/hexagons_medieval.png?inline";
 import type { BuildingType, GameState } from "./game.ts";
 import { MAP_SIZE, worldPosition, type Tile } from "./map.ts";
@@ -11,8 +12,13 @@ const files = import.meta.glob<string>("./assets/kaykit/*.gltf", { query: "?raw"
 const buildings: Record<BuildingType, string> = {
   house: "building_home_A_red", field: "building_grain", logging: "building_lumbermill_red",
   granary: "building_home_B_yellow", well: "building_well_red",
+  quarry: "building_mine_yellow", watermill: "building_watermill_blue", workshop: "building_blacksmith_red",
+  market: "building_market_green", townHall: "building_tavern_blue",
 };
-const resources = { "work-points": "wheelbarrow", food: "sack", wood: "resource_lumber", households: buildings.house };
+const resources = {
+  "work-points": "wheelbarrow", food: "sack", wood: "resource_lumber", stone: "resource_stone",
+  tools: "crate_A_big", households: buildings.house,
+};
 
 export interface PlacementPreview {
   building: BuildingType;
@@ -74,8 +80,17 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
     const model = JSON.parse(source);
     model.images[0].uri = atlas;
     const asset = await loader.parseAsync(JSON.stringify(model), "");
-    const mesh = asset.scene.children.find(child => child instanceof Mesh);
+    const parts: Mesh[] = [];
+    asset.scene.traverse(part => { if (part instanceof Mesh) parts.push(part); });
+    let mesh = parts[0];
     if (!mesh) throw new Error(`KayKit model is missing its mesh: ${path}`);
+    if (parts.length > 1) {
+      // Bake the wheel and saw positions so assembled buildings can be instanced.
+      asset.scene.updateMatrixWorld(true);
+      const geometry = mergeGeometries(parts.map(part => part.geometry.clone().applyMatrix4(part.matrixWorld)));
+      if (!geometry) throw new Error(`KayKit model parts cannot be combined: ${path}`);
+      mesh = new Mesh(geometry, mesh.material);
+    }
     models.set(path.split("/").at(-1)!.replace(".gltf", ""), mesh);
   }));
   const thumbnails = renderThumbnails(renderer, models);

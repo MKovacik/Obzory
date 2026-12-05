@@ -10,7 +10,7 @@ Download `obzory.html` from the GitHub Releases page and open it directly in des
 
 Select an empty meadow and use **Choose a building** to build there. You can also open **Build** first, select a structure, and click or tap a highlighted hex. Focus the map and use the arrow keys to select a tile, Enter to place a chosen structure, or Escape to cancel placement. Click or tap a tile at any other time to inspect it. Drag to pan, scroll or pinch to zoom, and use **Center settlement** to return to the starting house.
 
-**End season** opens the transition confirmation. The report opens on the map after the transition and remains available through **Report**.
+Open **City** to check reserves, housing, work points, and building activity. **End season** opens the transition confirmation. The report highlights incoming supplies after the transition and remains available through **Report**.
 
 ## Run locally
 
@@ -37,6 +37,7 @@ The production build also creates the standalone `dist/obzory.html` for launch f
 
 - [Documentation index](docs/README.md)
 - [Game design](docs/game-design.md)
+- [Historical settlement economy](docs/settlement-economy.md)
 - [Technical architecture](docs/architecture.md)
 
 ## Project workflow

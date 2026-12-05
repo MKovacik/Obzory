@@ -1,6 +1,7 @@
 # Project documentation
 
 - [Game design](game-design.md) covers the prototype goals, seasonal turns, settlement economy, events, and map generation.
+- [Historical settlement economy](settlement-economy.md) specifies building costs, unlocks, production chains, work budgets, and the seasonal stock ledger.
 - [Technical architecture](architecture.md) describes the planned web stack, 3D assets, offline distribution, save files, and path to iOS.
 
 Use this directory for decisions and reference material that the project will need across issues. Track implementation tasks, acceptance criteria, and progress on GitHub. [Prototype tracker](https://github.com/MKovacik/Obzory/issues/1)

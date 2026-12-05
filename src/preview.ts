@@ -5,7 +5,7 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import atlas from "./assets/kaykit/hexagons_medieval.png?inline";
 import type { GameState } from "./game.ts";
-import { worldPosition, type Tile } from "./map.ts";
+import { MAP_SIZE, worldPosition, type Tile } from "./map.ts";
 
 const files = import.meta.glob<string>("./assets/kaykit/*.gltf", { query: "?raw", import: "default", eager: true });
 const buildings = {
@@ -49,9 +49,15 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
   const marker = new Mesh(new RingGeometry(0.94, 1.07, 6, 1, Math.PI / 6), new MeshBasicMaterial({ color: 0xffe6a1, depthTest: false }));
   marker.rotation.x = -Math.PI / 2;
   marker.renderOrder = 2;
+  const placementOutline = new RingGeometry(0.86, 1.03, 6, 1, Math.PI / 6).rotateX(-Math.PI / 2);
+  const candidates = new InstancedMesh(placementOutline, new MeshBasicMaterial({ color: 0x25462d }), MAP_SIZE ** 2);
+  candidates.count = 0;
+  candidates.frustumCulled = false;
+  candidates.renderOrder = 1;
+  let previousCandidates: readonly number[] | undefined;
   const daylight = new DirectionalLight(0xffefd8, 2.4);
   daylight.position.set(-25, 45, 28);
-  scene.add(terrain, settlement, marker, daylight, new HemisphereLight(0xf1fffa, 0x596550, 1.9));
+  scene.add(terrain, settlement, candidates, marker, daylight, new HemisphereLight(0xf1fffa, 0x596550, 1.9));
 
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 250);
   const focus = new Vector3();
@@ -130,7 +136,17 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
     }
   }
 
-  function show(state: GameState, selected: number): void {
+  function show(state: GameState, selected: number, eligible: readonly number[]): void {
+    if (previousCandidates !== eligible || previousState?.valley !== state.valley) {
+      const matrix = new Matrix4();
+      for (const [index, id] of eligible.entries()) {
+        const [x, z] = worldPosition(state.valley.tiles[id]);
+        candidates.setMatrixAt(index, matrix.makeTranslation(x, 0.035, z));
+      }
+      candidates.count = eligible.length;
+      candidates.instanceMatrix.needsUpdate = true;
+      previousCandidates = eligible;
+    }
     if (previousState?.valley !== state.valley) {
       pickable = [];
       clear(terrain);
@@ -161,6 +177,15 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
     const newMap = previousState?.valley !== state.valley;
     previousState = state;
     if (newMap) center();
+    requestRender();
+  }
+
+  function revealTile(id: number): void {
+    if (!previousState) return;
+    const [x, z] = worldPosition(previousState.valley.tiles[id]);
+    const projected = new Vector3(x, 0, z).project(camera);
+    if (Math.abs(projected.x) < 0.72 && Math.abs(projected.y) < 0.65) return;
+    focus.set(x, 0, z);
     requestRender();
   }
 
@@ -227,5 +252,5 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
   }, { passive: false });
   new ResizeObserver(requestRender).observe(canvas);
   canvas.addEventListener("webglcontextrestored", requestRender);
-  return { show, center, scaleZoom };
+  return { show, center, scaleZoom, revealTile };
 }

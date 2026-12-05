@@ -6,9 +6,11 @@ The first playable prototype takes a small riverside settlement through two wint
 
 ## Play offline
 
-Download `obzory.html` from the GitHub Releases page and open it directly in a desktop browser with WebGL 2. Use **Export save** and **Import save** to carry your settlement between browsers or recover it after closing the page. [Releases](https://github.com/MKovacik/Obzory/releases)
+Download `obzory.html` from the GitHub Releases page and open it directly in desktop Chrome with WebGL 2. Open **Menu** to start a new valley, export a save, or import one. [Releases](https://github.com/MKovacik/Obzory/releases)
 
-Select terrain by clicking or tapping a tile. Drag to move around the valley, use the scroll wheel or pinch to zoom, and use **Center settlement** to return to the starting house. Focus the map and press an arrow key to change the selected tile with the keyboard.
+Choose **Build**, select a structure, and click or tap a highlighted hex to place it. Focus the map and use the arrow keys to select a tile, Enter to place a chosen structure, or Escape to cancel placement. Click or tap a tile at any other time to inspect it. Drag to pan, scroll or pinch to zoom, and use **Center settlement** to return to the starting house.
+
+**End season** opens the transition confirmation. The report opens on the map after the transition and remains available through **Report**.
 
 ## Run locally
 

@@ -4,6 +4,7 @@ import { createInitialGameState, performAction, previewAction } from "../src/gam
 import { EVENTS } from "../src/events.ts";
 import { borders, buildable, findStart, generateValley, neighbors } from "../src/map.ts";
 import { deserializeGame, serializeGame } from "../src/save.ts";
+import { buildingLocations } from "../src/placement.ts";
 
 function end(state) {
   return performAction(state, { type: "end" });
@@ -64,6 +65,24 @@ test("illegal actions preserve state and the last work point advances exactly on
   assert.equal(next.report.season, "spring");
   assert.equal(next.workPoints, 6);
   assert.equal(next.report.foodUsed, 1);
+});
+
+test("construction highlights agree with placement rules and clear when a tile becomes occupied", () => {
+  const state = createInitialGameState(42);
+  const field = buildingLocations(state, "field");
+  assert.ok(field.ids.length > 0);
+  assert.ok(!field.ids.includes(state.valley.start));
+  const next = build(state, field.ids[0], "field");
+  assert.ok(!buildingLocations(next, "field").ids.includes(field.ids[0]));
+  const logging = buildingLocations(state, "logging");
+  assert.ok(logging.ids.length > 0);
+  assert.ok(logging.ids.every(id => borders(state.valley.tiles, id, "forest")));
+});
+
+test("the build catalogue explains why an unaffordable structure is unavailable", () => {
+  const state = createInitialGameState(43);
+  assert.deepEqual(buildingLocations({ ...state, wood: 0 }, "granary"), { ids: [], reason: "Not enough wood." });
+  assert.deepEqual(buildingLocations({ ...state, workPoints: 1 }, "field"), { ids: [], reason: "Not enough work points." });
 });
 
 test("an autumn harvest adds food before consumption and a granary prevents storage loss", () => {

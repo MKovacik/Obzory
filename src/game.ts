@@ -88,6 +88,12 @@ function timberGain(state: GameState, tile: number): number {
   return improved ? 4 : 3;
 }
 
+export function actionRestriction(state: GameState, work: number, wood: number): string | undefined {
+  if (state.outcome) return "This settlement has finished the scenario.";
+  if (state.workPoints < work) return "Not enough work points.";
+  if (state.wood < wood) return "Not enough wood.";
+}
+
 export function previewAction(state: GameState, action: Action): ActionPreview {
   if (state.outcome) return { work: 0, wood: 0, effect: "", reason: "This settlement has finished the scenario." };
   let preview: ActionPreview;
@@ -117,8 +123,7 @@ export function previewAction(state: GameState, action: Action): ActionPreview {
       break;
     }
   }
-  if (!preview.reason && state.workPoints < preview.work) preview.reason = "Not enough work points.";
-  if (!preview.reason && state.wood < preview.wood) preview.reason = "Not enough wood.";
+  preview.reason ??= actionRestriction(state, preview.work, preview.wood);
   return preview;
 }
 

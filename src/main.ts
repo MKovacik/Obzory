@@ -284,7 +284,7 @@ function drawCatalogue(): void {
     note.textContent = reason ?? (spec.work === state.workPoints ? "Ends the season" : "");
     card.append(artwork, name, cost, benefit, note);
     card.addEventListener("click", () => {
-      placement = { building, eligible: ids, focused: null, hovered: null };
+      placement = { building, eligible: ids, focused: ids.includes(selected) ? selected : null, hovered: null };
       showPanel(null);
       announce(`Placing ${spec.name}. Pick a highlighted hex, or use the arrow keys and press Enter to build.`);
       canvas.focus();
@@ -293,17 +293,21 @@ function drawCatalogue(): void {
   }
 }
 
+function placementTarget(): number | null {
+  return placement?.hovered ?? placement?.focused ?? null;
+}
+
 function drawMap(): void {
   view?.show(state, selected, placement && {
     building: placement.building,
     eligible: placement.eligible,
-    target: placement.hovered ?? placement.focused,
+    target: placementTarget(),
   });
 }
 
 function describePlacement(): string {
   if (!placement) return "";
-  const tile = placement.hovered ?? placement.focused;
+  const tile = placementTarget();
   if (tile === null) return "Choose a highlighted hex to build.";
   const { reason, effect } = previewAction(state, { type: "build", tile, building: placement.building });
   return reason ?? effect;
@@ -353,15 +357,15 @@ function targetTile(id: number, place: boolean): void {
   }
 
   const action: Action = { type: "build", tile: id, building: placement.building };
-  const { reason } = previewAction(state, action);
+  const { reason, effect } = previewAction(state, action);
+  placement.focused = id;
+  placement.hovered = null;
+  updatePlacement();
   if (place && !reason) {
     submit(action);
     return;
   }
-  placement.focused = id;
-  placement.hovered = null;
-  updatePlacement();
-  announce(reason ?? `${describePlacement()} Press Enter to build here.`);
+  announce(reason ?? `${effect} Press Enter to build here.`);
 }
 
 function cancelPlacement(): void {
@@ -419,7 +423,9 @@ document.addEventListener("keydown", event => {
 canvas.addEventListener("keydown", event => {
   if (placement && (event.key === "Enter" || event.key === " ")) {
     event.preventDefault();
-    targetTile(selected, true);
+    const tile = placementTarget();
+    if (tile === null) announce("Choose a highlighted hex to build.");
+    else targetTile(tile, true);
     return;
   }
   const direction = { ArrowRight: 0, ArrowDown: 1, ArrowLeft: 3, ArrowUp: 4 }[event.key];
@@ -497,7 +503,7 @@ canvas.addEventListener("webglcontextrestored", () => showPreview(true));
 update();
 try {
   view = await mountPreview(canvas, id => targetTile(id, true), id => {
-    if (!placement) return;
+    if (!placement || placement.hovered === id) return;
     placement.hovered = id;
     updatePlacement();
   });

@@ -113,7 +113,6 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
   const ray = new Raycaster();
   let zoom = 13;
   let previousState: GameState | undefined;
-  let hoveredTile: number | null = null;
   let pickable: { mesh: InstancedMesh; ids: number[] }[] = [];
   let renderPending = false;
 
@@ -255,7 +254,6 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
       activeOutline.position.set(x, 0.05, z);
       ghost.visible = activeOutline.visible = true;
     }
-    if (!placement) hoveredTile = null;
     const newMap = previousState?.valley !== state.valley;
     previousState = state;
     if (newMap) center();
@@ -288,12 +286,6 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
     return pickable.find(item => item.mesh === hit.object)!.ids[hit.instanceId];
   }
 
-  function updateHover(tile: number | null): void {
-    if (tile === hoveredTile) return;
-    hoveredTile = tile;
-    hover(tile);
-  }
-
   const pointers = new Map<number, Vector2>();
   let origin = new Vector2();
   let dragged = false;
@@ -313,7 +305,7 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
     const before = pointers.get(event.pointerId);
     if (!before) {
       if (!pointers.size && candidates.count && event.pointerType !== "touch") {
-        updateHover(pickTile(event.clientX, event.clientY));
+        hover(pickTile(event.clientX, event.clientY));
       }
       return;
     }
@@ -321,7 +313,7 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
     pointers.set(event.pointerId, point);
     if (!dragged && origin.distanceTo(point) < 5) return;
     dragged = true;
-    updateHover(null);
+    hover(null);
     if (pointers.size > 1) {
       const other = [...pointers.entries()].find(([id]) => id !== event.pointerId)![1];
       scaleZoom(Math.max(8, before.distanceTo(other)) / Math.max(8, point.distanceTo(other)));
@@ -341,12 +333,12 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
     const tile = pickTile(event.clientX, event.clientY);
     if (tile !== null) select(tile);
   });
-  canvas.addEventListener("pointerleave", () => updateHover(null));
+  canvas.addEventListener("pointerleave", () => hover(null));
   canvas.addEventListener("pointercancel", event => pointers.delete(event.pointerId));
   canvas.addEventListener("lostpointercapture", event => pointers.delete(event.pointerId));
   canvas.addEventListener("wheel", event => {
     event.preventDefault();
-    updateHover(null);
+    hover(null);
     scaleZoom(Math.exp(event.deltaY * (event.deltaMode ? 0.025 : 0.0015)));
   }, { passive: false });
   new ResizeObserver(requestRender).observe(canvas);

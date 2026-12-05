@@ -1,6 +1,6 @@
 import { BUILDINGS, VILLAGE_GOAL, buildingBenefit, createInitialGameState, performAction, previewAction, type Action, type BuildingType } from "./game.ts";
 import { EVENTS } from "./events.ts";
-import { DIRECTIONS, borders, indexAt } from "./map.ts";
+import { DIRECTIONS, borders, buildable, indexAt } from "./map.ts";
 import { buildingLocations } from "./placement.ts";
 import { mountPreview } from "./preview.ts";
 import { deserializeGame, serializeGame } from "./save.ts";
@@ -39,6 +39,7 @@ const resourceDetails: Record<string, string> = {
 let state = createInitialGameState(randomSeed());
 let selected = state.valley.start;
 let panel: "build" | "tile" | null = null;
+let catalogueTile: number | null = null;
 let placement: { building: BuildingType; eligible: number[]; focused: number | null; hovered: number | null } | null = null;
 let justBuilt: number | null = null;
 let view: Awaited<ReturnType<typeof mountPreview>> | undefined;
@@ -118,6 +119,8 @@ function submit(action: Action): void {
     let construction = "";
     if (action.type === "build") {
       panel = "tile";
+      catalogueTile = null;
+      selected = action.tile;
       justBuilt = action.tile;
       construction = `${BUILDINGS[action.building].name} built.`;
       announce(construction);
@@ -242,21 +245,23 @@ function drawTile(): void {
   actions.replaceChildren();
   if (tile.terrain === "forest") {
     actions.append(gameActionRow("Gather wood", { type: "gather", tile: selected }));
-  } else if (tile.terrain === "meadow" && !tile.road && !building && !state.outcome) {
+  } else if (buildable(tile) && !building && !state.outcome) {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = "Choose a building";
-    button.addEventListener("click", () => showPanel("build"));
+    button.addEventListener("click", () => showPanel("build", selected));
     actions.append(button);
   }
 }
 
 function drawCatalogue(): void {
+  const tile = catalogueTile ?? undefined;
+  element("build-title").textContent = tile === undefined ? "Choose a building" : "Build on this hex";
   const catalogue = element("build-catalogue");
   catalogue.replaceChildren();
   for (const building of Object.keys(BUILDINGS) as BuildingType[]) {
     const spec = BUILDINGS[building];
-    const { ids, reason } = buildingLocations(state, building);
+    const { ids, reason } = buildingLocations(state, building, tile);
     const card = document.createElement("button");
     card.type = "button";
     card.className = "build-card";
@@ -278,12 +283,16 @@ function drawCatalogue(): void {
     cost.textContent = costLabel(spec.work, spec.wood);
     const benefit = document.createElement("span");
     benefit.className = "build-benefit";
-    benefit.textContent = buildingBenefit(state, building);
+    benefit.textContent = buildingBenefit(state, building, tile);
     const note = document.createElement("span");
     note.className = "build-note";
     note.textContent = reason ?? (spec.work === state.workPoints ? "Ends the season" : "");
     card.append(artwork, name, cost, benefit, note);
     card.addEventListener("click", () => {
+      if (tile !== undefined) {
+        submit({ type: "build", tile, building });
+        return;
+      }
       placement = { building, eligible: ids, focused: ids.includes(selected) ? selected : null, hovered: null };
       showPanel(null);
       announce(`Placing ${spec.name}. Pick a highlighted hex, or use the arrow keys and press Enter to build.`);
@@ -340,10 +349,11 @@ function drawPanels(): void {
   drawMap();
 }
 
-function showPanel(next: typeof panel): void {
+function showPanel(next: typeof panel, tile: number | null = null): void {
   if (next) placement = null;
   if (next !== "tile") justBuilt = null;
   panel = next;
+  catalogueTile = tile;
   drawPanels();
   if (next === "build") element("build-title").focus();
 }
@@ -391,7 +401,10 @@ function update(): void {
 
 element("objective").textContent = `Supply both winters and finish with ${VILLAGE_GOAL.households}+ households, ${VILLAGE_GOAL.food}+ food, and ${VILLAGE_GOAL.wood}+ wood.`;
 element("end-season").addEventListener("click", () => submit({ type: "end" }));
-element("build").addEventListener("click", () => showPanel(panel === "build" ? null : "build"));
+element("build").addEventListener("click", () => {
+  const tile = panel === "tile" && buildable(state.valley.tiles[selected]) && !state.buildings[selected] ? selected : null;
+  showPanel(panel === "build" ? null : "build", tile);
+});
 element("inspect").addEventListener("click", () => showPanel(panel === "tile" ? null : "tile"));
 element("close-build").addEventListener("click", () => { showPanel(null); element("build").focus(); });
 element("close-tile").addEventListener("click", () => { showPanel(null); element("inspect").focus(); });
@@ -445,6 +458,7 @@ function loadState(next: typeof state): void {
   selected = state.valley.start;
   seed.value = String(state.seed);
   panel = null;
+  catalogueTile = null;
   placement = null;
   justBuilt = null;
   persist();

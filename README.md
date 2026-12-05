@@ -8,7 +8,7 @@ The first playable prototype takes a small riverside settlement through two wint
 
 Download `obzory.html` from the GitHub Releases page and open it directly in desktop Chrome with WebGL 2. Open **Menu** to start a new valley, export a save, or import one. [Releases](https://github.com/MKovacik/Obzory/releases)
 
-Choose **Build**, select a structure, and click or tap a highlighted hex to place it. Focus the map and use the arrow keys to select a tile, Enter to place a chosen structure, or Escape to cancel placement. Click or tap a tile at any other time to inspect it. Drag to pan, scroll or pinch to zoom, and use **Center settlement** to return to the starting house.
+Select an empty meadow and use **Choose a building** to build there. You can also open **Build** first, select a structure, and click or tap a highlighted hex. Focus the map and use the arrow keys to select a tile, Enter to place a chosen structure, or Escape to cancel placement. Click or tap a tile at any other time to inspect it. Drag to pan, scroll or pinch to zoom, and use **Center settlement** to return to the starting house.
 
 **End season** opens the transition confirmation. The report opens on the map after the transition and remains available through **Report**.
 

@@ -1,0 +1,14 @@
+README.md
+  h_ce082f005e0fb7 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e68e813fcf1e2446fd16f026a7e8e40f41d53aa5",
+  "prompts": {},
+  "humans": {
+    "h_ce082f005e0fb7": {
+      "author": "Michal Kovacik <michal.kovacik@telekom.com>"
+    }
+  }
+}

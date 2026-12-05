@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Obzory</title>
+    <title>Obzory · Historical</title>
     <link rel="icon" href="data:," />
   </head>
   <body>
@@ -11,31 +11,67 @@
       <header class="game-header">
         <h1>Obzory</h1>
         <dl class="game-status">
-          <div>
-            <dt>Season</dt>
-            <dd id="season"></dd>
-          </div>
-          <div>
-            <dt>Work points</dt>
-            <dd id="work-points"></dd>
-          </div>
+          <div><dt>Season</dt><dd id="season"></dd></div>
+          <div><dt>Work points</dt><dd id="work-points"></dd></div>
+          <div><dt>Food</dt><dd id="food"></dd></div>
+          <div><dt>Wood</dt><dd id="wood"></dd></div>
+          <div><dt>Households</dt><dd id="households"></dd></div>
         </dl>
       </header>
 
-      <section class="preview" aria-label="3D terrain preview">
-        <canvas
-          id="preview-canvas"
-          role="img"
-          aria-label="An overhead view of raised hexagonal terrain tiles"
-        ></canvas>
-        <div class="preview-error" id="preview-error" role="alert" hidden>
-          <p><strong>The 3D preview is unavailable.</strong></p>
-          <p>Reload the page or open Obzory in a browser with WebGL 2 and hardware acceleration enabled.</p>
-        </div>
-        <noscript>
-          <p class="preview-error">Enable JavaScript to see the 3D preview.</p>
-        </noscript>
-      </section>
+      <p class="objective" id="objective"></p>
+      <div class="game-layout">
+        <section class="map" aria-label="Settlement map">
+          <div class="preview">
+            <canvas id="preview-canvas" tabindex="0" aria-label="Valley map. Use the arrow keys to select tiles." hidden></canvas>
+            <p id="loading" role="status">Loading the valley…</p>
+            <div class="preview-error" id="preview-error" role="alert" hidden>
+              <p><strong>The 3D map is unavailable.</strong></p>
+              <p>Reload the page or open Obzory in a browser with WebGL 2 and hardware acceleration enabled.</p>
+            </div>
+            <noscript><p>Enable JavaScript to play Obzory.</p></noscript>
+          </div>
+          <div class="map-tools" aria-label="Map controls">
+            <button type="button" id="center">Center settlement</button>
+            <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+            <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+          </div>
+        </section>
+
+        <aside class="orders" aria-label="Settlement actions">
+          <h2 id="tile-title">Selected tile</h2>
+          <p id="tile-details"></p>
+          <div id="actions"></div>
+          <button type="button" id="end-season" class="primary">End season</button>
+        </aside>
+      </div>
+
+      <section id="outcome" class="report" hidden aria-live="polite"></section>
+      <section id="season-report" class="report" hidden aria-live="polite"></section>
+
+      <footer class="save-tools">
+        <form id="new-valley">
+          <label for="seed">Valley seed</label>
+          <input id="seed" type="number" min="0" max="4294967295" step="1" required />
+          <button type="submit">New valley</button>
+          <button type="button" id="randomize">Random seed</button>
+        </form>
+        <button type="button" id="export-save">Export save</button>
+        <label class="file-button" for="import-save">Import save</label>
+        <input id="import-save" class="file-input" type="file" accept=".json,application/json" />
+        <p id="save-status" role="status"></p>
+      </footer>
+
+      <dialog id="confirm">
+        <form method="dialog">
+          <h2 id="confirm-title">Advance to the next season?</h2>
+          <p id="confirm-detail"></p>
+          <div class="dialog-actions">
+            <button value="cancel" autofocus>Cancel</button>
+            <button value="advance" class="primary">Confirm</button>
+          </div>
+        </form>
+      </dialog>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

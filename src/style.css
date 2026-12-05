@@ -88,3 +88,38 @@ body {
 .preview-error p + p {
   margin-top: 0.375rem;
 }
+
+[hidden] { display: none !important; }
+.game-shell { max-width: 90rem; }
+.game-status { flex-wrap: wrap; }
+.objective { margin: 0 0 1.25rem; }
+.game-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(16rem, 1fr); gap: 1.25rem; }
+.map { position: relative; }
+.preview { min-height: clamp(24rem, 65svh, 45rem); }
+.preview canvas { touch-action: none; }
+.map-tools { display: flex; flex-wrap: wrap; gap: .4rem; position: absolute; inset: auto auto .75rem .75rem; }
+.orders, .report { background: #e8ede2; padding: 1rem; border: 1px solid #c6d1c5; }
+.orders h2, .report h2, .report h3 { margin: 0 0 .4rem; font-size: 1.15rem; }
+.orders p, .report p { margin: 0 0 .65rem; }
+.action-row { display: flex; flex-direction: column; gap: .2rem; margin-bottom: .65rem; }
+button, .file-button, input { font: inherit; }
+button, .file-button { display: inline-block; cursor: pointer; border: 1px solid #879d8a; background: #f5f7ef; color: #162b29; padding: .35rem .6rem; }
+button:disabled { opacity: .6; cursor: default; }
+button.primary { background: #315a4c; color: white; border-color: #315a4c; }
+button.primary:disabled { opacity: .65; }
+.action-row button { text-align: left; }
+.report { margin-top: 1rem; }
+.event-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.save-tools, .save-tools form, .dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.save-tools { margin-top: 1rem; }
+.save-tools input[type="number"] { width: 10ch; }
+.file-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.save-tools:has(.file-input:focus-visible) .file-button { outline: 2px solid #315a4c; }
+#save-status { flex-basis: 100%; margin: 0; }
+dialog { border: 1px solid #879d8a; background: #f5f7ef; color: #162b29; max-width: min(28rem, calc(100vw - 3rem)); }
+dialog::backdrop { background: #162b2966; }
+dialog h2 { margin-top: 0; font-size: 1.2rem; }
+@media (max-width: 55rem) {
+  .game-layout, .event-grid { grid-template-columns: 1fr; }
+  .preview { min-height: clamp(20rem, 55svh, 35rem); }
+}

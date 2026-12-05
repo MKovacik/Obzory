@@ -1,6 +1,6 @@
 # Technical architecture
 
-This document describes the planned architecture for the first Historical prototype. [Prototype tracker](https://github.com/MKovacik/Obzory/issues/1)
+This document describes the architecture of the first Historical prototype. [Prototype tracker](https://github.com/MKovacik/Obzory/issues/1)
 
 ## Web stack
 
@@ -10,15 +10,15 @@ This document describes the planned architecture for the first Historical protot
 
 ## 3D assets
 
-The free KayKit Medieval Hexagon Pack supplies low-poly terrain, buildings, and props for the prototype. Use its existing models or recognizable props for the house, field, logging site, granary, and well. Record the source and CC0 license alongside the selected assets. [KayKit Medieval Hexagon Pack](https://kaylousberg.itch.io/kaykit-medieval-hexagon) · [Asset preparation](https://github.com/MKovacik/Obzory/issues/3)
+The free KayKit Medieval Hexagon Pack by Kay Lousberg supplies the terrain, buildings, and props. The selected glTF files embed their mesh buffers and share one original texture atlas. The granary uses the existing yellow-roofed house model. The CC0 license is included with the assets. [KayKit source revision](https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/tree/84fa4e91af6a88989be7c99e0891cede11f2ca38) · [License](../src/assets/kaykit/LICENSE.txt)
 
 ## Offline launch and saves
 
-The downloaded prototype must open in a supported desktop browser on its first launch with networking disabled. Gameplay, asset loading, and saving run on the device without a server or database. The build must load the bundled models and textures when opened from disk. [Offline delivery and saves](https://github.com/MKovacik/Obzory/issues/9)
+The build produces a standalone `dist/obzory.html` with scripts, styles, models, and textures inlined. The standalone page enforces a content security policy that permits asset loads from data and blob URLs only. Gameplay and saving run on the device. [Offline delivery and saves](https://github.com/MKovacik/Obzory/issues/9)
 
 A versioned JSON save records the map, buildings, supplies, households, current season, work points, and random state, including events already shown to the player. Export and import support play from a local file. Autosave is available where the browser supports storage in that mode. Invalid or unsupported saves leave the current game intact.
 
-Prototype verification includes first launch, saving, closing the browser, and restoring a game offline in clean profiles of desktop Chrome and Safari. [Playtest and verification](https://github.com/MKovacik/Obzory/issues/10)
+The first delivery verifies launch, saving, and restoring a game after a browser restart in clean desktop Chrome profiles with networking disabled. Safari verification is deferred. [Playtest and verification](https://github.com/MKovacik/Obzory/issues/10)
 
 ## Later iOS release
 

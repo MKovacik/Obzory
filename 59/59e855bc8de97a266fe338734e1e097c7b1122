@@ -1,0 +1,27 @@
+docs/game-design.md
+  s_8fce1bb0025429::t_9d6af740c6e3eb 1-25
+README.md
+  s_8fce1bb0025429::t_1a8d2e046e0b63 15
+  s_8fce1bb0025429::t_9d6af740c6e3eb 2-14
+docs/README.md
+  s_8fce1bb0025429::t_9d6af740c6e3eb 1-6
+docs/architecture.md
+  s_8fce1bb0025429::t_1a8d2e046e0b63 1-24
+  s_8fce1bb0025429::t_9ed9e076e4b657 25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5959e855bc8de97a266fe338734e1e097c7b1122",
+  "prompts": {},
+  "sessions": {
+    "s_8fce1bb0025429": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2464f-339d-7d51-b0b1-254417277f4e",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Michal Kovacik <michal.kovacik@telekom.com>"
+    }
+  }
+}

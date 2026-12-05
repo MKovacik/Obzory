@@ -85,6 +85,21 @@ test("the build catalogue explains why an unaffordable structure is unavailable"
   assert.deepEqual(buildingLocations({ ...state, workPoints: 1 }, "field"), { ids: [], reason: "Not enough work points." });
 });
 
+test("field placement previews the harvest for the selected hex and sowing season", () => {
+  const spring = createInitialGameState(42);
+  const summer = end(spring);
+  const fields = buildingLocations(spring, "field");
+  const places = [[true, 10], [false, 8]];
+  for (const [riverside, yieldAmount] of places) {
+    const tile = fields.ids.find(id => borders(spring.valley.tiles, id, "river") === riverside);
+    const action = { type: "build", building: "field", tile };
+    assert.equal(previewAction(spring, action).effect, `Yields ${yieldAmount} food this autumn.`);
+    assert.equal(previewAction(summer, action).effect, `Yields ${yieldAmount} food in autumn after the next spring sowing.`);
+    assert.equal(end(end(end(performAction(spring, action)))).report.harvest, yieldAmount);
+    assert.equal(end(end(performAction(summer, action))).report.harvest, 0);
+  }
+});
+
 test("an autumn harvest adds food before consumption and a granary prevents storage loss", () => {
   let state = createInitialGameState(42);
   const land = neighbors(state.valley.tiles, state.valley.start).filter(id => buildable(state.valley.tiles[id]));

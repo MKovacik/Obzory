@@ -21,6 +21,8 @@ export interface EventCard {
   response?: { label: string; effect: Effect };
 }
 
+export const DROUGHT_FOOD_LOSS = { withWell: 1, withoutWell: 3 } as const;
+
 export const EVENTS: readonly EventCard[] = [
   { id: "peddler", name: "Passing peddler", favorable: true, effect: { food: 1 }, response: { label: "Help unload for 3 food", effect: { food: 3 } } },
   { id: "neighbors", name: "Gift from neighbors", favorable: true, effect: { food: 1 } },
@@ -34,5 +36,5 @@ export const EVENTS: readonly EventCard[] = [
   { id: "repairs", name: "Routine repairs", favorable: false, effect: { wood: -1 } },
   { id: "supplies", name: "Extra provisions used", favorable: false, effect: { food: -1 } },
   { id: "flood", name: "River floods the fields", favorable: false, severe: true, effect: { food: -3 }, eligible: c => c.riversideField && c.season !== "winter", response: { label: "Recover exposed sacks for 2 food", effect: { food: 2 } } },
-  { id: "drought", name: "Summer drought", favorable: false, severe: true, effect: c => ({ food: c.hasWell ? -1 : -3 }), eligible: c => c.season === "summer" },
+  { id: "drought", name: "Summer drought", favorable: false, severe: true, effect: c => ({ food: -(c.hasWell ? DROUGHT_FOOD_LOSS.withWell : DROUGHT_FOOD_LOSS.withoutWell) }), eligible: c => c.season === "summer" },
 ];

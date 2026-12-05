@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Obzory</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="game-header">
+        <h1>Obzory</h1>
+        <dl class="game-status">
+          <div>
+            <dt>Season</dt>
+            <dd id="season"></dd>
+          </div>
+          <div>
+            <dt>Work points</dt>
+            <dd id="work-points"></dd>
+          </div>
+        </dl>
+      </header>
+
+      <section class="preview" aria-label="3D terrain preview">
+        <canvas
+          id="preview-canvas"
+          role="img"
+          aria-label="An overhead view of raised hexagonal terrain tiles"
+        ></canvas>
+        <div class="preview-error" id="preview-error" role="alert" hidden>
+          <p><strong>The 3D preview is unavailable.</strong></p>
+          <p>Reload the page or open Obzory in a browser with WebGL 2 and hardware acceleration enabled.</p>
+        </div>
+        <noscript>
+          <p class="preview-error">Enable JavaScript to see the 3D preview.</p>
+        </noscript>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

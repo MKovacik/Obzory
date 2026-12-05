@@ -1,0 +1,66 @@
+src/assets/kaykit/building_market_green.gltf
+  s_8fce1bb0025429::t_9209611b1be50d 1
+src/placement.ts
+  s_8fce1bb0025429::t_0af99d7b328cd7 1-3,7,23
+  s_8fce1bb0025429::t_6b14800a97270e 4-6,10,14,19
+src/assets/kaykit/resource_stone.gltf
+  s_8fce1bb0025429::t_9209611b1be50d 1
+src/style.css
+  s_8fce1bb0025429::t_d8a8506396dd72 460-463,472-473
+  s_8fce1bb0025429::t_3105c17faac523 12-13,103,119,121,136,150,155,157,218-219,222-225,238,330-390,423-428,430,435-436,443-446,448,464-471,474-475
+  s_8fce1bb0025429::t_eab6c7e80a0dd2 422
+docs/architecture.md
+  s_8fce1bb0025429::t_fe27d5e852c5a7 19
+src/assets/kaykit/building_tavern_blue.gltf
+  s_8fce1bb0025429::t_9209611b1be50d 1
+src/save.ts
+  s_8fce1bb0025429::t_5ad5d50976fca9 1-4,6,8,36,44-55,65-66,69-72,86-98,103,105,108-118,120-122,124-125
+test/game.test.mjs
+  s_8fce1bb0025429::t_6e63bdcdcd9606 186-339
+  s_8fce1bb0025429::t_295516f7559df0 3,142,144
+src/assets/kaykit/building_watermill_blue.gltf
+  s_8fce1bb0025429::t_9209611b1be50d 1
+src/game.ts
+  s_8fce1bb0025429::t_6b14800a97270e 259-324,326-327,329-330,334-340,343,346-359,362-365,367-371,375,379
+  s_8fce1bb0025429::t_5a839cc2a64d80 2,7-9,13-18,21-30,33-39,53-60,71,74,93,107-108,113-126,128-130,134,154,158-188,192,196,198-200,204,206,211,213
+src/assets/kaykit/building_blacksmith_red.gltf
+  s_8fce1bb0025429::t_9209611b1be50d 1
+src/preview.ts
+  s_8fce1bb0025429::t_0364bdda716c63 20
+  s_8fce1bb0025429::t_e43eb4b629592d 6,15-19,83-85,87-93
+src/assets/kaykit/crate_A_big.gltf
+  s_8fce1bb0025429::t_fc10db2a6a2824 1
+README.md
+  s_8fce1bb0025429::t_fe27d5e852c5a7 13,40
+src/main.ts
+  s_8fce1bb0025429::t_93a0f8e99e820e 384-385
+  s_8fce1bb0025429::t_d231864c76ead9 1-5,31,39,42-43,46-51,113-118,154,179,183-312,314,319-331,356-357
+  s_8fce1bb0025429::t_fc08272000a765 313,315-318,409,411-415,429-445,472,485-488,490,533,584,604-609,625
+src/assets/kaykit/building_mine_yellow.gltf
+  s_8fce1bb0025429::t_9209611b1be50d 1
+index.html
+  s_8fce1bb0025429::t_63ba2c7752a524 23,34-39,44-47,68,77,98-121
+  s_8fce1bb0025429::t_619321daf315a1 122
+docs/README.md
+  s_8fce1bb0025429::t_0159b4cad43281 4
+docs/game-design.md
+  s_8fce1bb0025429::t_2cb6e2d967562a 9,15
+docs/settlement-economy.md
+  s_8fce1bb0025429::t_2cb6e2d967562a 1-57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3e587f2a1a88b549f9ef025486e657e97324b9fc",
+  "prompts": {},
+  "sessions": {
+    "s_8fce1bb0025429": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2464f-339d-7d51-b0b1-254417277f4e",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Michal Kovacik <michal.kovacik@telekom.com>"
+    }
+  }
+}

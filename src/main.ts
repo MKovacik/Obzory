@@ -1,4 +1,8 @@
-import { BUILDINGS, VILLAGE_GOAL, buildingBenefit, createInitialGameState, performAction, previewAction, type Action, type BuildingType } from "./game.ts";
+import {
+  BUILDINGS, RESOURCE_KEYS, SEASONS, VILLAGE_GOAL, buildingBenefit, buildingStatus,
+  createInitialGameState, performAction, previewAction, settlementStage, workBudget,
+  type Action, type ActionPreview, type BuildingType, type Resource, type SeasonReport,
+} from "./game.ts";
 import { EVENTS } from "./events.ts";
 import { DIRECTIONS, borders, buildable, indexAt } from "./map.ts";
 import { buildingLocations } from "./placement.ts";
@@ -24,6 +28,7 @@ const saveKey = "obzory-historical-v1";
 const canvas = element<HTMLCanvasElement>("preview-canvas");
 const previewError = element("preview-error");
 const dialog = element<HTMLDialogElement>("confirm");
+const cityDialog = element<HTMLDialogElement>("city-dialog");
 const reportDialog = element<HTMLDialogElement>("report-dialog");
 const menuDialog = element<HTMLDialogElement>("menu-dialog");
 const resourceDialog = element<HTMLDialogElement>("resource-dialog");
@@ -31,10 +36,18 @@ const seed = element<HTMLInputElement>("seed");
 const file = element<HTMLInputElement>("import-save");
 const status = element("save-status");
 const resourceDetails: Record<string, string> = {
-  "work-points": "Spend work points on building, gathering wood, and responding to events. Spending the last point ends the season.",
+  "work-points": "Build, gather wood, and respond to events using work points. The budget starts at 6, or 5 in winter. The second and third households and the Town Hall each add 1 point at the next reset. Spending the last point ends the season.",
   food: "Households eat 1 food per season and 2 in winter. Fields sown in spring produce food at the end of autumn.",
   wood: "Use wood for construction and winter heating. Each household needs 2 wood in winter. Select a forest to gather more.",
+  stone: "Quarries produce stone outside winter. Use it for buildings and toolmaking.",
+  tools: "Workshops make tools from wood and stone outside winter. Building the market costs a tool. An established market can trade tools for food.",
   households: "Each house has room for 1 household. A new household can arrive outside winter if a house is free and at least 5 food remains after the season’s consumption.",
+};
+const stockUses: Record<Resource, string> = {
+  food: "Harvests and trade feed households.",
+  wood: "From forests for building, toolmaking, and winter heat.",
+  stone: "From quarries for building and toolmaking.",
+  tools: "From workshops for establishing a market and trading for food.",
 };
 let state = createInitialGameState(randomSeed());
 let selected = state.valley.start;
@@ -97,9 +110,12 @@ function openReport(construction = ""): void {
   element("report-title").focus();
 }
 
-function costLabel(work: number, wood: number): string {
-  const points = `${work} work ${work === 1 ? "point" : "points"}`;
-  return wood ? `${points} + ${wood} wood` : points;
+function costLabel(cost: Pick<ActionPreview, "work" | "wood" | "stone" | "tools">): string {
+  const amounts = [`${cost.work} work ${cost.work === 1 ? "point" : "points"}`];
+  if (cost.wood) amounts.push(`${cost.wood} wood`);
+  if (cost.stone) amounts.push(`${cost.stone} stone`);
+  if (cost.tools) amounts.push(`${cost.tools} ${cost.tools === 1 ? "tool" : "tools"}`);
+  return amounts.join(" + ");
 }
 
 function announce(message: string): void {
@@ -135,7 +151,7 @@ function submit(action: Action): void {
   if (transition) {
     const final = state.season === "winter" && state.year === 2;
     const title = final ? "Finish the scenario?" : "Advance to the next season?";
-    const cost = action.type === "end" ? "" : `This action costs ${costLabel(preview.work, preview.wood)} and uses the rest of your work points. `;
+    const cost = action.type === "end" ? "" : `This action costs ${costLabel(preview)} and uses the rest of your work points. `;
     const label = action.type === "end" ? (final ? "Finish scenario" : "End season") : "Confirm action";
     schedule(title, cost + preview.effect, label, apply);
   } else {
@@ -160,8 +176,157 @@ function actionRow(label: string, cost: string, detail: string, run: () => void,
 function gameActionRow(label: string, action: Action): HTMLElement {
   const preview = previewAction(state, action);
   const advance = !preview.reason && preview.work === state.workPoints;
-  const cost = costLabel(preview.work, preview.wood) + (advance ? " · ends season" : "");
+  const cost = costLabel(preview) + (advance ? " · ends season" : "");
   return actionRow(label, cost, preview.effect, () => submit(action), preview.reason);
+}
+
+function thumbnail(src: string | undefined, className: string): HTMLImageElement | undefined {
+  if (!src) return;
+  const image = new Image(192, 144);
+  image.src = src;
+  image.alt = "";
+  image.className = className;
+  return image;
+}
+
+function drawCity(): void {
+  const stage = settlementStage(state);
+  const buildings = Object.entries(state.buildings);
+  const houses = buildings.filter(([, building]) => building.type === "house").length;
+  const vacancy = houses - state.households;
+  const next = SEASONS[(SEASONS.indexOf(state.season) + 1) % SEASONS.length];
+  const finalSeason = state.year === 2 && state.season === "winter";
+  element("city-stage").textContent = stage;
+  element("city-milestone").textContent = {
+    Homestead: "Two households unlock the village buildings.",
+    Village: "Three households and a market unlock the Town Hall.",
+    Township: "The Town Hall adds one work point at each season reset.",
+  }[stage];
+  element("city-occupancy").textContent = `${state.households} / ${houses}`;
+  element("city-housing").textContent = vacancy === 1 ? "1 house available" : `${vacancy} houses available`;
+  element("city-work").textContent = String(state.workPoints);
+  element("city-next-work").textContent = state.outcome ? "Scenario complete" : finalSeason ? "Final season"
+    : `${workBudget({ ...state, season: next })} projected for ${next}`;
+
+  const stock = RESOURCE_KEYS.map(resource => {
+    const item = document.createElement("div");
+    const label = document.createElement("dt");
+    const image = thumbnail(view?.thumbnails.icons.get(resource), "ledger-icon");
+    if (image) label.append(image);
+    label.append(capitalize(resource));
+    const quantity = document.createElement("dd");
+    quantity.className = "city-value";
+    quantity.textContent = String(state[resource]);
+    const use = document.createElement("dd");
+    use.textContent = stockUses[resource];
+    item.append(label, quantity, use);
+    return item;
+  });
+  element("city-stock").replaceChildren(...stock);
+
+  element("city-building-title").textContent = `Buildings (${buildings.length})`;
+  const inventory = buildings.map(([key, building]) => {
+    const id = Number(key);
+    const tile = state.valley.tiles[id];
+    const name = BUILDINGS[building.type].name;
+    const details = document.createElement("div");
+    const title = document.createElement("strong");
+    title.textContent = name;
+    const site = document.createElement("span");
+    site.className = "city-building-site";
+    site.textContent = `Hex ${tile.q}, ${tile.r}`;
+    details.append(title, site);
+    const benefit = buildingBenefit(state, building.type, id, building);
+    const status = buildingStatus(state, id);
+    details.append(paragraph(benefit));
+    if (status && status !== benefit) {
+      const current = paragraph(status);
+      current.className = "city-building-status";
+      details.append(current);
+    }
+    const locate = document.createElement("button");
+    locate.type = "button";
+    locate.textContent = "Show on map";
+    locate.setAttribute("aria-label", `Show ${name} at hex ${tile.q}, ${tile.r} on map`);
+    locate.addEventListener("click", () => {
+      cityDialog.close();
+      placement = null;
+      targetTile(id, false);
+      view?.revealTile(id);
+      canvas.focus();
+    });
+    const row = document.createElement("li");
+    const image = thumbnail(view?.thumbnails.cards.get(building.type), "city-building-art");
+    if (image) row.append(image);
+    row.append(details, locate);
+    return row;
+  });
+  element("city-buildings").replaceChildren(...inventory);
+}
+
+function signed(amount: number): string {
+  if (amount > 0) return `+${amount}`;
+  if (amount < 0) return `−${Math.abs(amount)}`;
+  return "0";
+}
+
+function drawStockReport(stock: NonNullable<SeasonReport["stock"]>): HTMLElement {
+  const section = document.createElement("section");
+  section.className = "stock-report";
+  const title = document.createElement("h3");
+  title.textContent = "Stock added";
+  const gains = document.createElement("dl");
+  gains.className = "stock-gains";
+  const table = document.createElement("table");
+  const header = table.createTHead().insertRow();
+  for (const label of ["Resource", "Start", "Made", "Used", "Events", "End", "Net"]) {
+    const cell = document.createElement("th");
+    cell.scope = "col";
+    cell.textContent = label;
+    header.append(cell);
+  }
+  const body = table.createTBody();
+  for (const resource of RESOURCE_KEYS) {
+    const eventGains = resource === "food" || resource === "wood"
+      ? state.events.reduce((sum, event) => sum + Math.max(0, event[resource]), 0) : 0;
+    const added = stock.production[resource] + eventGains;
+    const tile = document.createElement("div");
+    const label = document.createElement("dt");
+    const image = thumbnail(view?.thumbnails.icons.get(resource), "ledger-icon");
+    if (image) label.append(image);
+    label.append(capitalize(resource));
+    const value = document.createElement("dd");
+    value.textContent = signed(added);
+    if (added > 0) value.classList.add("gain");
+    tile.append(label, value);
+    gains.append(tile);
+
+    const row = body.insertRow();
+    const name = document.createElement("th");
+    name.scope = "row";
+    name.textContent = capitalize(resource);
+    row.append(name);
+    const before = stock.opening[resource];
+    const after = stock.closing[resource];
+    const net = after - before;
+    const values = [String(before), signed(stock.production[resource]), signed(-stock.consumption[resource]),
+      signed(stock.events[resource]), String(after)];
+    for (const value of values) row.insertCell().textContent = value;
+    const netCell = row.insertCell();
+    netCell.textContent = signed(net);
+    if (net > 0) netCell.classList.add("gain");
+    if (net < 0) netCell.classList.add("loss");
+  }
+  const detail = paragraph("The balance includes the season’s production and the immediate effects of new events.");
+  detail.className = "stock-report-note";
+  const ledger = document.createElement("div");
+  ledger.className = "stock-ledger";
+  ledger.tabIndex = 0;
+  ledger.setAttribute("role", "region");
+  ledger.setAttribute("aria-label", "Stock balance by resource");
+  ledger.append(table);
+  section.append(title, gains, detail, ledger);
+  return section;
 }
 
 function drawReport(): void {
@@ -188,7 +353,8 @@ function drawReport(): void {
     detail.textContent = value;
     summary.append(term, detail);
   }
-  target.replaceChildren(summary);
+  const stockReport = report.stock ? drawStockReport(report.stock) : paragraph("Detailed stock balances are available for newly completed seasons.");
+  target.replaceChildren(stockReport, summary);
 
   if (!state.events.length) return;
   const grid = document.createElement("div");
@@ -215,7 +381,8 @@ function drawOutcome(): void {
   target.hidden = !state.outcome;
   if (!state.outcome) return;
   const title = document.createElement("h3");
-  title.textContent = state.outcome === "success" ? "A self-sufficient village" : "The village goal was missed";
+  const settlement = settlementStage(state) === "Township" ? "township" : "village";
+  title.textContent = state.outcome === "success" ? `A self-sufficient ${settlement}` : "The village goal was missed";
   const winters = state.winterShortages === 1 ? "winter" : "winters";
   const shortages = state.winterShortages ? ` Shortages affected ${state.winterShortages} ${winters}.` : " Both winters were supplied.";
   target.replaceChildren(title, paragraph(`After two winters: ${state.households}/${VILLAGE_GOAL.households} households, ${state.food}/${VILLAGE_GOAL.food} food, and ${state.wood}/${VILLAGE_GOAL.wood} wood.${shortages}`));
@@ -239,8 +406,13 @@ function drawTile(): void {
     hill: "A hillside. Build on a nearby open meadow.",
     mountain: "Rocky ground. Build on a nearby open meadow.",
   };
-  element("tile-effect").textContent = building ? buildingBenefit(state, building.type, selected, building)
+  const benefit = building ? buildingBenefit(state, building.type, selected, building)
     : tile.road ? "The road occupies this hex. Build on a nearby open meadow." : effects[tile.terrain];
+  element("tile-effect").textContent = benefit;
+  const operating = building ? buildingStatus(state, selected) : "";
+  const current = element("tile-building-status");
+  current.textContent = operating;
+  current.hidden = !operating || operating === benefit;
   const actions = element("actions");
   actions.replaceChildren();
   if (tile.terrain === "forest") {
@@ -252,6 +424,23 @@ function drawTile(): void {
     button.addEventListener("click", () => showPanel("build", selected));
     actions.append(button);
   }
+}
+
+function nearestSite(ids: readonly number[]): number | null {
+  const origin = state.valley.tiles[selected];
+  let closest: number | null = null;
+  let minDistance = Infinity;
+  for (const id of ids) {
+    const tile = state.valley.tiles[id];
+    const q = tile.q - origin.q;
+    const r = tile.r - origin.r;
+    const distance = Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
+    if (distance < minDistance) {
+      closest = id;
+      minDistance = distance;
+    }
+  }
+  return closest;
 }
 
 function drawCatalogue(): void {
@@ -280,7 +469,7 @@ function drawCatalogue(): void {
     name.textContent = spec.name;
     const cost = document.createElement("span");
     cost.className = "build-cost";
-    cost.textContent = costLabel(spec.work, spec.wood);
+    cost.textContent = costLabel(spec);
     const benefit = document.createElement("span");
     benefit.className = "build-benefit";
     benefit.textContent = buildingBenefit(state, building, tile);
@@ -293,8 +482,12 @@ function drawCatalogue(): void {
         submit({ type: "build", tile, building });
         return;
       }
-      placement = { building, eligible: ids, focused: ids.includes(selected) ? selected : null, hovered: null };
+      const focused = ids.includes(selected) ? selected
+        : building === "quarry" || building === "watermill" ? nearestSite(ids) : null;
+      if (focused !== null) selected = focused;
+      placement = { building, eligible: ids, focused, hovered: null };
       showPanel(null);
+      if (focused !== null) view?.revealTile(focused);
       announce(`Placing ${spec.name}. Pick a highlighted hex, or use the arrow keys and press Enter to build.`);
       canvas.focus();
     });
@@ -337,7 +530,7 @@ function drawPanels(): void {
   if (placement) {
     const spec = BUILDINGS[placement.building];
     const advance = spec.work === state.workPoints ? " · ends season" : "";
-    element("placement-name").textContent = `${spec.name} · ${costLabel(spec.work, spec.wood)}${advance}`;
+    element("placement-name").textContent = `${spec.name} · ${costLabel(spec)}${advance}`;
     element("placement-hint").textContent = describePlacement();
     const image = element<HTMLImageElement>("placement-image");
     const thumbnail = view?.thumbnails.cards.get(placement.building);
@@ -388,8 +581,7 @@ function cancelPlacement(): void {
 function update(): void {
   element("season").textContent = `${capitalize(state.season)} · Year ${state.year}`;
   element("work-points").textContent = String(state.workPoints);
-  element("food").textContent = String(state.food);
-  element("wood").textContent = String(state.wood);
+  for (const resource of RESOURCE_KEYS) element(resource).textContent = String(state[resource]);
   element("households").textContent = String(state.households);
   drawPanels();
   drawReport();
@@ -409,6 +601,12 @@ element("inspect").addEventListener("click", () => showPanel(panel === "tile" ? 
 element("close-build").addEventListener("click", () => { showPanel(null); element("build").focus(); });
 element("close-tile").addEventListener("click", () => { showPanel(null); element("inspect").focus(); });
 element("cancel-placement").addEventListener("click", cancelPlacement);
+element("open-city").addEventListener("click", () => {
+  drawCity();
+  cityDialog.showModal();
+  cityDialog.scrollTop = 0;
+  element("city-title").focus();
+});
 element("game-menu").addEventListener("click", () => menuDialog.showModal());
 element("open-report").addEventListener("click", () => openReport());
 element("center").addEventListener("click", () => view?.center());
@@ -424,7 +622,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-resourc
 }
 
 document.addEventListener("keydown", event => {
-  if (event.key !== "Escape" || dialog.open || menuDialog.open || reportDialog.open || resourceDialog.open) return;
+  if (event.key !== "Escape" || dialog.open || cityDialog.open || menuDialog.open || reportDialog.open || resourceDialog.open) return;
   if (placement) cancelPlacement();
   else if (panel) {
     const control = panel === "build" ? "build" : "inspect";

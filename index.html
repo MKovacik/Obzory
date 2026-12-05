@@ -20,8 +20,8 @@
 
       <header class="game-header">
         <h1>Obzory</h1>
+        <div class="date-stat"><span>Season</span><strong id="season"></strong></div>
         <div class="game-status" role="group" aria-label="Settlement status">
-          <div class="date-stat"><span>Season</span><strong id="season"></strong></div>
           <button type="button" class="resource work-stat" data-resource="work-points" aria-haspopup="dialog">
             <img class="resource-icon" alt="" hidden /><span>Work points</span><strong id="work-points"></strong>
           </button>
@@ -31,11 +31,20 @@
           <button type="button" class="resource" data-resource="wood" aria-haspopup="dialog">
             <img class="resource-icon" alt="" hidden /><span>Wood</span><strong id="wood"></strong>
           </button>
+          <button type="button" class="resource" data-resource="stone" aria-haspopup="dialog">
+            <img class="resource-icon" alt="" hidden /><span>Stone</span><strong id="stone"></strong>
+          </button>
+          <button type="button" class="resource" data-resource="tools" aria-haspopup="dialog">
+            <img class="resource-icon" alt="" hidden /><span>Tools</span><strong id="tools"></strong>
+          </button>
           <button type="button" class="resource" data-resource="households" aria-haspopup="dialog">
             <img class="resource-icon" alt="" hidden /><span>Households</span><strong id="households"></strong>
           </button>
         </div>
-        <button type="button" id="game-menu" aria-haspopup="dialog">Menu</button>
+        <div class="header-actions">
+          <button type="button" id="open-city" aria-haspopup="dialog" aria-controls="city-dialog">City</button>
+          <button type="button" id="game-menu" aria-haspopup="dialog">Menu</button>
+        </div>
       </header>
 
       <div id="placement" class="placement" hidden>
@@ -56,6 +65,7 @@
         <p id="tile-confirmation" class="tile-confirmation" hidden></p>
         <p id="tile-details" class="tile-details"></p>
         <p id="tile-effect"></p>
+        <p id="tile-building-status" class="tile-details" hidden></p>
         <div id="actions"></div>
       </section>
 
@@ -64,7 +74,7 @@
           <h2 id="build-title" tabindex="-1">Choose a building</h2>
           <button type="button" id="close-build" aria-label="Close build catalogue">×</button>
         </header>
-        <div id="build-catalogue" class="build-catalogue"></div>
+        <div id="build-catalogue" class="build-catalogue" tabindex="0" role="region" aria-label="Building cards"></div>
       </section>
 
       <div class="map-tools" aria-label="Map controls">
@@ -84,6 +94,31 @@
           <button type="button" id="end-season" class="primary">End season</button>
         </div>
       </footer>
+
+      <dialog id="city-dialog" aria-labelledby="city-title">
+        <div class="dialog-shell">
+          <div class="panel-header">
+            <h2 id="city-title" tabindex="-1">City overview</h2>
+            <form method="dialog"><button type="submit" aria-label="Close city overview">×</button></form>
+          </div>
+          <dl class="city-facts">
+            <div><dt>Settlement stage</dt><dd class="city-value" id="city-stage"></dd><dd id="city-milestone"></dd></div>
+            <div><dt>Occupied houses</dt><dd class="city-value" id="city-occupancy"></dd><dd id="city-housing"></dd></div>
+            <div><dt>Work points left</dt><dd class="city-value" id="city-work"></dd><dd id="city-next-work"></dd></div>
+          </dl>
+          <section aria-labelledby="city-stock-title">
+            <h3 id="city-stock-title">In storage</h3>
+            <dl class="city-stock" id="city-stock"></dl>
+          </section>
+          <section aria-labelledby="city-building-title">
+            <h3 id="city-building-title">Buildings</h3>
+            <ul class="city-buildings" id="city-buildings"></ul>
+          </section>
+          <form method="dialog" class="dialog-actions">
+            <button type="submit" class="primary">Back to map</button>
+          </form>
+        </div>
+      </dialog>
 
       <dialog id="report-dialog" aria-label="Season report">
         <div class="dialog-shell">

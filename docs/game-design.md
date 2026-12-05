@@ -6,13 +6,13 @@ The player starts with a small settlement in a Central European valley. The firs
 
 ## Seasonal turns
 
-The year runs through spring, summer, autumn, and winter. Each season gives the player a budget of work points. The prototype starts with six. Initial costs are one point to gather wood, two to establish a field, and three plus wood to build a granary.
+The year runs through spring, summer, autumn, and winter. The initial budget is six work points from spring through autumn and five in winter. Growing to two and three households and building the Town Hall can each add one point. Gathering wood costs one point. Construction costs two to four points plus any required materials. [Work-point budgets and building rules](settlement-economy.md)
 
 Spending the last point advances the season. The player can see in advance when an action will end the season and can also advance with points left over. The game accounts for the outgoing season's production and consumption, then restores work points for the next season. [Construction and economy](https://github.com/MKovacik/Obzory/issues/6) · [Seasonal cycle](https://github.com/MKovacik/Obzory/issues/7)
 
 ## Settlement economy
 
-The prototype tracks food, wood, and households. Houses provide space for new households if enough food is available. Fields sown in spring produce food in autumn, a granary protects some of the stored supplies, and a logging site gathers wood from a nearby forest. A well can reduce the effects of drought.
+Historical mode tracks food, wood, stone, tools, and households. A homestead can grow into a village with a quarry, mills, and workshops, then become a township by building a market and Town Hall. Housing, winter reserves, seasonal production, and placement determine how quickly the settlement can grow. [Progression and production rules](settlement-economy.md)
 
 Wood is both a building material and winter fuel. A field near the river can provide a better harvest and face a greater risk of flooding. At the end of the prototype, the player can see how occupied houses and reserves of food and wood contributed to the result. [Construction and economy](https://github.com/MKovacik/Obzory/issues/6) · [Seasonal cycle](https://github.com/MKovacik/Obzory/issues/7)
 

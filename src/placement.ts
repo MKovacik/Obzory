@@ -1,21 +1,26 @@
-import { actionRestriction, BUILDINGS, previewAction, type BuildingType, type GameState } from "./game.ts";
+import { buildingSiteRestriction, constructionRestriction, type BuildingType, type GameState } from "./game.ts";
+
+const missingSite: Partial<Record<BuildingType, string>> = {
+  logging: "No empty meadow borders a forest.",
+  quarry: "No empty meadow borders a hill or mountain.",
+  watermill: "No empty meadow borders both the river and a field.",
+};
 
 export function buildingLocations(state: GameState, building: BuildingType, selectedTile?: number): { ids: number[]; reason?: string } {
-  const { work, wood } = BUILDINGS[building];
-  const restriction = actionRestriction(state, work, wood);
+  const restriction = constructionRestriction(state, building);
   if (restriction) return { ids: [], reason: restriction };
 
   if (selectedTile !== undefined) {
-    const { reason } = previewAction(state, { type: "build", tile: selectedTile, building });
+    const reason = buildingSiteRestriction(state, selectedTile, building);
     return reason ? { ids: [], reason } : { ids: [selectedTile] };
   }
 
   const ids = state.valley.tiles.flatMap((_, tile) =>
-    previewAction(state, { type: "build", tile, building }).reason ? [] : [tile],
+    buildingSiteRestriction(state, tile, building) ? [] : [tile],
   );
 
   if (!ids.length) {
-    return { ids, reason: building === "logging" ? "No empty meadow borders a forest." : "No empty meadow is available." };
+    return { ids, reason: missingSite[building] ?? "No empty meadow is available." };
   }
   return { ids };
 }

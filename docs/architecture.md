@@ -16,7 +16,7 @@ The free KayKit Medieval Hexagon Pack by Kay Lousberg supplies the terrain, buil
 
 The build produces a standalone `dist/obzory.html` with scripts, styles, models, and textures inlined. The standalone page enforces a content security policy that permits asset loads from data and blob URLs only. Gameplay and saving run on the device. [Offline delivery and saves](https://github.com/MKovacik/Obzory/issues/9)
 
-A versioned JSON save records the map, buildings, supplies, households, current season, work points, and random state, including events already shown to the player. Export and import support play from a local file. Autosave is available where the browser supports storage in that mode. Invalid or unsupported saves leave the current game intact.
+A versioned JSON save records the map seed and generator version, buildings, supplies, households, current season, work points, and random state. It preserves events already shown and, for new reports, the transition's opening stock, movements, and closing stock. Version 1 saves load with zero stone and tools and retain their original report data. Export and import support play from a local file. Autosave is available where the browser supports storage in that mode. Invalid or unsupported saves leave the current game intact.
 
 The first delivery verifies launch, saving, and restoring a game after a browser restart in clean desktop Chrome profiles with networking disabled. Safari verification is deferred. [Playtest and verification](https://github.com/MKovacik/Obzory/issues/10)
 

@@ -1,5 +1,5 @@
 import {
-  BUILDINGS, BUILDING_UNLOCKS, MAX_WORK_POINTS, RESOURCE_KEYS, SEASONS, buildingTerrainRestriction, workBudget,
+  BUILDINGS, BUILDING_UNLOCKS, MAX_HARVEST_STORAGE_LOSS, MAX_WORK_POINTS, RESOURCE_KEYS, SEASONS, buildingTerrainRestriction, workBudget,
   type Building, type DrawnEvent, type GameState, type SeasonReport, type SeasonStock, type Stock,
 } from "./game.ts";
 import { EVENTS } from "./events.ts";
@@ -33,9 +33,9 @@ function event(value: unknown): value is DrawnEvent {
     && !(value.pending && value.responded));
 }
 
-function report(value: unknown): value is (Omit<SeasonReport, "stock"> & { stock?: unknown }) | null {
+function report(value: unknown, legacy: boolean): value is (Omit<SeasonReport, "stock"> & { stock?: unknown }) | null {
   return value === null || (object(value) && season(value.season) && integer(value.year, 1, 2)
-    && integer(value.harvest) && integer(value.storageLoss, 0, 1)
+    && integer(value.harvest) && integer(value.storageLoss, 0, legacy ? 1 : MAX_HARVEST_STORAGE_LOSS)
     && integer(value.foodNeeded) && integer(value.foodUsed, 0, value.foodNeeded)
     && integer(value.woodNeeded) && integer(value.woodUsed, 0, value.woodNeeded)
     && integer(value.arrivals, 0, 1));
@@ -71,7 +71,7 @@ export function deserializeGame(text: string): GameState {
   if (!integer(seed, 0, 0xffffffff) || !integer(rng, 0, 0xffffffff) || !integer(year, 1, 2) || !season(data.season)
     || !integer(workPoints, 0, legacy ? 6 : MAX_WORK_POINTS) || !integer(food) || !integer(wood) || !integer(stone) || !integer(tools)
     || !integer(households, 1) || !integer(winterShortages, 0, 2)
-    || !object(data.buildings) || !report(data.report) || !Array.isArray(events) || !events.every(event)
+    || !object(data.buildings) || !report(data.report, legacy) || !Array.isArray(events) || !events.every(event)
     || (outcome !== null && outcome !== "success" && outcome !== "shortage")) return reject();
 
   const initial = year === 1 && data.season === "spring";

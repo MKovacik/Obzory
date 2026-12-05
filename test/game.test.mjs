@@ -125,6 +125,35 @@ test("an autumn harvest adds food before consumption and a granary prevents stor
   assert.equal(state.food, priorFood + state.report.harvest - 1 + state.events.reduce((sum, event) => sum + event.food, 0));
 });
 
+test("an autumn granary protects a scaled harvest and saved reports retain their recorded loss", () => {
+  let state = createInitialGameState(42);
+  const riverside = buildingLocations(state, "field").ids.filter(id => borders(state.valley.tiles, id, "river"));
+  state = end(build(build(state, riverside[0], "field"), riverside[1], "field"));
+  const granary = buildingLocations(state, "granary").ids[0];
+  const unprotected = end(end(state));
+  const protectedHarvest = end(end(build(state, granary, "granary")));
+  assert.equal(unprotected.report.harvest, 20);
+  assert.equal(protectedHarvest.report.harvest, 20);
+  assert.equal(unprotected.report.storageLoss, 3);
+  assert.equal(unprotected.report.stock.consumption.food, unprotected.report.foodUsed + 3);
+  assert.equal(protectedHarvest.report.storageLoss, 0);
+  assert.deepEqual(deserializeGame(serializeGame(unprotected)), unprotected);
+
+  const previous = JSON.parse(serializeGame(unprotected));
+  previous.progress.report.storageLoss = 1;
+  previous.progress.report.stock.consumption.food -= 2;
+  previous.progress.report.stock.closing.food += 2;
+  previous.progress.food += 2;
+  assert.equal(deserializeGame(JSON.stringify(previous)).report.storageLoss, 1);
+  previous.version = 1;
+  delete previous.progress.stone;
+  delete previous.progress.tools;
+  delete previous.progress.report.stock;
+  const migrated = deserializeGame(JSON.stringify(previous));
+  assert.equal(migrated.report.storageLoss, 1);
+  assert.equal(migrated.report.stock, null);
+});
+
 test("every transition draws three favorable and three adverse events with stable saves", () => {
   for (let seed = 0; seed < 30; seed++) {
     let state = createInitialGameState(seed);
@@ -216,6 +245,35 @@ test("watermill bonuses affect the field preview and harvest at most once per fi
   assert.equal(winter.report.stock.production.food, expected);
 });
 
+test("watermill placement shows the marginal harvest and separates sown and future fields", () => {
+  const state = createInitialGameState(42);
+  const [singleSite, doubleSite] = [13, 44];
+  const [sharedField, extraField] = [12, 77];
+  const autumn = {
+    ...state, season: "autumn", households: 2, stone: 4, buildings: {
+      ...state.buildings,
+      2: { type: "quarry", sown: false },
+      [sharedField]: { type: "field", sown: true },
+      [extraField]: { type: "field", sown: true },
+    },
+  };
+  const preview = (current, tile) => {
+    const action = previewAction(current, { tile, type: "build", building: "watermill" });
+    assert.equal(action.reason, undefined);
+    return action.effect;
+  };
+  assert.equal(preview(autumn, singleSite), "Adds 2 food to this autumn's harvest.");
+  assert.equal(preview(autumn, doubleSite), "Adds 4 food to this autumn's harvest.");
+  const enhanced = build(autumn, doubleSite, "watermill");
+  assert.equal(preview(enhanced, singleSite), "All adjacent fields already receive the mill bonus.");
+  assert.equal(buildingStatus(enhanced, doubleSite), "2 sown fields ready for the mill bonus");
+  assert.equal(end(enhanced).report.harvest, end(autumn).report.harvest + 4);
+  assert.equal(build(enhanced, singleSite, "watermill").report.harvest, end(enhanced).report.harvest);
+
+  const mixed = { ...autumn, buildings: { ...autumn.buildings, [extraField]: { type: "field", sown: false } } };
+  assert.equal(preview(mixed, doubleSite), "Adds 2 food to this autumn's harvest. After the next spring sowing, it adds 4 food at harvest.");
+});
+
 test("production prioritizes workshops by hex, trades when short, and pauses quarrying and tools in winter", () => {
   const start = createInitialGameState(42);
   const [quarry, first, second, market] = buildingLocations(start, "field").ids;
@@ -302,7 +360,7 @@ test("a settlement can establish a township and survive the two winters on seed 
   state = end(state);
   assert.equal(state.outcome, "success");
   assert.equal(state.winterShortages, 0);
-  assert.deepEqual(state.report.stock.closing, { food: 18, wood: 11, stone: 5, tools: 2 });
+  assert.deepEqual(state.report.stock.closing, { food: 18, wood: 11, stone: 5, tools: 1 });
   assert.deepEqual(deserializeGame(serializeGame(state)), state);
 });
 

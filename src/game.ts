@@ -9,7 +9,8 @@ export type Resource = typeof RESOURCE_KEYS[number];
 export type Stock = Record<Resource, number>;
 const FIELD_YIELD = { meadow: 8, riverside: 10 };
 const TIMBER_YIELD = { forest: 3, nearLogging: 4 };
-const HARVEST_STORAGE_LOSS = 1;
+const FOOD_PER_STORAGE_LOSS = 8;
+export const MAX_HARVEST_STORAGE_LOSS = 3;
 const QUARRY_STONE = 2;
 const MILL_FOOD = 2;
 const WORKSHOP_RECIPE = { wood: 1, stone: 1, tools: 1 };
@@ -21,7 +22,7 @@ export const BUILDINGS = {
   house: { ...NO_MATERIALS, name: "House", work: 2, wood: 3, description: "Makes room for 1 more household." },
   field: { ...NO_MATERIALS, name: "Field", work: 2, description: `Spring sowing yields ${FIELD_YIELD.meadow} food in autumn, ${FIELD_YIELD.riverside} by a river.` },
   logging: { ...NO_MATERIALS, name: "Logging site", work: 2, wood: 2, description: `Gather ${TIMBER_YIELD.nearLogging} wood from nearby forests per trip. Build beside a forest.` },
-  granary: { ...NO_MATERIALS, name: "Granary", work: 3, wood: 4, description: `Keeps ${HARVEST_STORAGE_LOSS} food that would be lost after a harvest.` },
+  granary: { ...NO_MATERIALS, name: "Granary", work: 3, wood: 4, description: `Prevents harvest spoilage, saving up to ${MAX_HARVEST_STORAGE_LOSS} food each autumn.` },
   well: { ...NO_MATERIALS, name: "Well", work: 2, wood: 2, description: `Saves ${DROUGHT_FOOD_LOSS.withoutWell - DROUGHT_FOOD_LOSS.withWell} food if summer drought hits.` },
   quarry: { ...NO_MATERIALS, name: "Quarry", work: 2, wood: 2, description: `Extracts ${QUARRY_STONE} stone each season outside winter. Build beside a hill or mountain.` },
   watermill: { ...NO_MATERIALS, name: "Watermill", work: 3, wood: 3, stone: 2, description: `Adds ${MILL_FOOD} food to each adjacent field at harvest. Build beside the river and a field.` },
@@ -124,17 +125,42 @@ export function workBudget(state: GameState): number {
   return seasonalBase + Math.min(2, state.households - 1) + Number(hasBuilding(state, "townHall"));
 }
 
+function fieldHasWatermill(state: GameState, tile: number): boolean {
+  return neighbors(state.valley.tiles, tile).some(id => state.buildings[id]?.type === "watermill");
+}
+
 function fieldYield(state: GameState, tile: number): number {
   const base = borders(state.valley.tiles, tile, "river") ? FIELD_YIELD.riverside : FIELD_YIELD.meadow;
-  const milled = neighbors(state.valley.tiles, tile).some(id => state.buildings[id]?.type === "watermill");
-  return base + (milled ? MILL_FOOD : 0);
+  return base + (fieldHasWatermill(state, tile) ? MILL_FOOD : 0);
+}
+
+function adjacentFields(state: GameState, tile: number): number[] {
+  return neighbors(state.valley.tiles, tile).filter(id => state.buildings[id]?.type === "field");
+}
+
+function watermillBenefit(state: GameState, tile: number, existing: boolean): string {
+  const fields = adjacentFields(state, tile);
+  if (!fields.length) return BUILDINGS.watermill.description;
+  if (existing) {
+    const coverage = fields.length === 1 ? "1 adjacent field" : `${fields.length} adjacent fields`;
+    return `Serves ${coverage}. Each field can gain ${MILL_FOOD} food once per harvest.`;
+  }
+  const additional = fields.filter(id => !fieldHasWatermill(state, id));
+  if (!additional.length) return "All adjacent fields already receive the mill bonus.";
+  const autumn = additional.filter(id => state.buildings[id].sown).length * MILL_FOOD;
+  const fullYield = additional.length * MILL_FOOD;
+  if (autumn === 0) return `Adds ${fullYield} food to the autumn harvest after the next spring sowing.`;
+  const benefit = `Adds ${autumn} food to this autumn's harvest.`;
+  return autumn < fullYield ? `${benefit} After the next spring sowing, it adds ${fullYield} food at harvest.` : benefit;
 }
 
 export function buildingBenefit(state: GameState, building: BuildingType, tile?: number, existing?: Building): string {
   if (!existing && (building === "granary" || building === "well") && hasBuilding(state, building)) {
     return building === "granary" ? "Your granary already prevents harvest storage loss." : "Your well already reduces drought losses.";
   }
-  if (building !== "field" || tile === undefined) return BUILDINGS[building].description;
+  if (tile === undefined) return BUILDINGS[building].description;
+  if (building === "watermill") return watermillBenefit(state, tile, Boolean(existing));
+  if (building !== "field") return BUILDINGS[building].description;
   const sown = existing?.sown ?? (state.season === "spring");
   const timing = sown ? "this autumn" : "in autumn after the next spring sowing";
   return `Yields ${fieldYield(state, tile)} food ${timing}.`;
@@ -285,7 +311,8 @@ function planProduction(state: GameState) {
   const harvestedFields = state.season === "autumn"
     ? entries.filter(([, building]) => building.type === "field" && building.sown).map(([id]) => Number(id)) : [];
   const harvest = harvestedFields.reduce((total, id) => total + fieldYield(state, id), 0);
-  const storageLoss = harvest && !hasBuilding(state, "granary") ? HARVEST_STORAGE_LOSS : 0;
+  const storageLoss = harvest && !hasBuilding(state, "granary")
+    ? Math.min(MAX_HARVEST_STORAGE_LOSS, Math.ceil(harvest / FOOD_PER_STORAGE_LOSS)) : 0;
   production.food = harvest;
   consumption.food = storageLoss;
 
@@ -307,7 +334,11 @@ export function buildingStatus(state: GameState, tile: number): string {
     case "granary": return "Ready to protect the next harvest";
     case "well": return "Ready to protect against summer drought";
     case "quarry": return state.season === "winter" ? "Idle in winter" : `Produces ${QUARRY_STONE} stone at season end`;
-    case "watermill": return "Boosts adjoining fields at harvest";
+    case "watermill": {
+      const sown = adjacentFields(state, tile).filter(id => state.buildings[id].sown).length;
+      if (!sown) return "Waiting for spring sowing";
+      return sown === 1 ? "1 sown field ready for the mill bonus" : `${sown} sown fields ready for the mill bonus`;
+    }
     case "workshop": {
       if (state.season === "winter") return "Idle in winter";
       return planProduction(state).workingWorkshops.has(tile) ? "Ready to make 1 tool" : "Awaiting wood or stone";

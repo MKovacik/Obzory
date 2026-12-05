@@ -1,7 +1,7 @@
 import {
   BUILDINGS, RESOURCE_KEYS, SEASONS, VILLAGE_GOAL, buildingBenefit, buildingStatus,
   createInitialGameState, performAction, previewAction, settlementStage, workBudget,
-  type Action, type ActionPreview, type BuildingType, type Resource, type SeasonReport,
+  type Action, type ActionPreview, type BuildingType, type GameState, type Resource, type SeasonReport,
 } from "./game.ts";
 import { EVENTS } from "./events.ts";
 import { DIRECTIONS, borders, buildable, indexAt } from "./map.ts";
@@ -82,10 +82,43 @@ function persist(): void {
   }
 }
 
-function schedule(title: string, detail: string, label: string, callback: () => void): void {
+function showSeasonForecast(next?: GameState): void {
+  const forecast = element("confirm-forecast");
+  const report = next?.report;
+  const stock = report?.stock;
+  forecast.hidden = !stock;
+  forecast.textContent = "";
+  if (!next || !report || !stock) return;
+
+  const food = stock.opening.food + stock.production.food - stock.consumption.food;
+  const wood = stock.opening.wood + stock.production.wood - stock.consumption.wood;
+  const shortages = [report.foodNeeded - report.foodUsed, report.woodNeeded - report.woodUsed];
+  const missing = shortages.flatMap((amount, index) => amount ? [`${amount} ${index === 0 ? "food" : "wood"}`] : []);
+  let detail = `Before new events, ${food} food and ${wood} wood would remain.`;
+  let warning = missing.length > 0;
+  if (missing.length) detail += ` This season is short by ${missing.join(" and ")}.`;
+  else if (report.season === "autumn") {
+    const needed = next.households * 2;
+    detail += ` Winter needs ${needed} food and ${needed} wood for ${next.households} ${next.households === 1 ? "household" : "households"}.`;
+    warning = food < needed || wood < needed;
+  }
+  forecast.classList.toggle("warning", warning);
+  forecast.textContent = detail;
+}
+
+function pendingResponses(action?: Action): number {
+  return state.events.filter(event => event.pending && (action?.type !== "respond" || event.id !== action.id)).length;
+}
+
+function schedule(title: string, detail: string, label: string, callback: () => void, nextSeason?: GameState, pending = 0): void {
   element("confirm-title").textContent = title;
   element("confirm-detail").textContent = detail;
   element("confirm-action").textContent = label;
+  showSeasonForecast(nextSeason);
+  const decisions = element("confirm-events");
+  decisions.hidden = !pending;
+  decisions.textContent = pending === 1 ? "One event response remains. Advancing closes it."
+    : pending ? `${pending} event responses remain. Advancing closes them.` : "";
   confirmed = callback;
   dialog.returnValue = "";
   dialog.showModal();
@@ -127,9 +160,9 @@ function submit(action: Action): void {
   if (preview.reason) return;
 
   const transition = action.type === "end" || preview.work === state.workPoints;
+  const next = performAction(state, action);
+  if (next === state) return;
   const apply = () => {
-    const next = performAction(state, action);
-    if (next === state) return;
     state = next;
     if (action.type === "build" || transition) placement = null;
     let construction = "";
@@ -153,7 +186,7 @@ function submit(action: Action): void {
     const title = final ? "Finish the scenario?" : "Advance to the next season?";
     const cost = action.type === "end" ? "" : `This action costs ${costLabel(preview)} and uses the rest of your work points. `;
     const label = action.type === "end" ? (final ? "Finish scenario" : "End season") : "Confirm action";
-    schedule(title, cost + preview.effect, label, apply);
+    schedule(title, cost + preview.effect, label, apply, next, pendingResponses(action));
   } else {
     apply();
   }
@@ -578,7 +611,32 @@ function cancelPlacement(): void {
   element("build").focus();
 }
 
+function nextObjective(): string {
+  if (state.outcome) return state.outcome === "success" ? "Your settlement supplied both winters." : "The two-winter scenario is complete. Open Report to see the result.";
+  const buildings = Object.values(state.buildings);
+  const winterNeed = state.households * 2;
+  if (state.season === "winter" && state.wood < winterNeed) {
+    return `Gather ${winterNeed - state.wood} more wood for winter heat.`;
+  }
+  if (state.season === "winter" && state.food < winterNeed) {
+    return `Winter meals need ${winterNeed} food. Check trade and event responses.`;
+  }
+  if (state.season === "spring" && !buildings.some(building => building.type === "field")) {
+    return "Sow a field this spring to bring in food before winter.";
+  }
+  if (buildings.filter(building => building.type === "house").length < VILLAGE_GOAL.households) {
+    return "Build a second house to make room for another household.";
+  }
+  if (state.season === "autumn" && state.wood < winterNeed) {
+    return `Gather ${winterNeed - state.wood} more wood before winter.`;
+  }
+  if (state.households === 1) return "Keep at least 5 food after meals for a new household to arrive outside winter.";
+  if (!buildings.some(building => building.type === "quarry")) return "Build a quarry beside a hill or mountain to start producing stone.";
+  return "Use City to check reserves and see which buildings are ready to produce.";
+}
+
 function update(): void {
+  element("objective").textContent = nextObjective();
   element("season").textContent = `${capitalize(state.season)} · Year ${state.year}`;
   element("work-points").textContent = String(state.workPoints);
   for (const resource of RESOURCE_KEYS) element(resource).textContent = String(state[resource]);
@@ -586,12 +644,19 @@ function update(): void {
   drawPanels();
   drawReport();
   drawOutcome();
-  element("open-report").hidden = !state.report;
+  const report = element("open-report");
+  const pending = pendingResponses();
+  const count = element("pending-events");
+  report.hidden = !state.report;
+  count.hidden = !pending;
+  count.textContent = String(pending);
+  if (pending) report.setAttribute("aria-label", `Report, ${pending} event ${pending === 1 ? "response" : "responses"} available`);
+  else report.removeAttribute("aria-label");
   element<HTMLButtonElement>("end-season").disabled = Boolean(state.outcome);
   element<HTMLButtonElement>("build").disabled = Boolean(state.outcome);
 }
 
-element("objective").textContent = `Supply both winters and finish with ${VILLAGE_GOAL.households}+ households, ${VILLAGE_GOAL.food}+ food, and ${VILLAGE_GOAL.wood}+ wood.`;
+element("city-goal").textContent = `Supply both winters and finish with ${VILLAGE_GOAL.households}+ households, ${VILLAGE_GOAL.food}+ food, and ${VILLAGE_GOAL.wood}+ wood.`;
 element("end-season").addEventListener("click", () => submit({ type: "end" }));
 element("build").addEventListener("click", () => {
   const tile = panel === "tile" && buildable(state.valley.tiles[selected]) && !state.buildings[selected] ? selected : null;

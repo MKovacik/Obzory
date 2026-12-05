@@ -2,7 +2,13 @@
 
 Obzory is an offline, turn-based 3D city-building game. In Historical mode, you grow a settlement in a Central European valley. With a limited number of work points each season, you decide when to build, tend fields, gather wood, and prepare for winter.
 
-Development starts with a web prototype that takes a small riverside settlement through two winters toward a self-sufficient village. The planned map uses procedurally generated hex tiles and KayKit models, viewed from an angled overhead camera. [First playable prototype and tasks](https://github.com/MKovacik/Obzory/issues/1)
+The first playable prototype takes a small riverside settlement through two winters. Each valley is generated from a seed and rendered with KayKit models from an angled overhead camera. [Prototype scope](https://github.com/MKovacik/Obzory/issues/1)
+
+## Play offline
+
+Download `obzory.html` from the GitHub Releases page and open it directly in a desktop browser with WebGL 2. Use **Export save** and **Import save** to carry your settlement between browsers or recover it after closing the page. [Releases](https://github.com/MKovacik/Obzory/releases)
+
+Select terrain by clicking or tapping a tile. Drag to move around the valley, use the scroll wheel or pinch to zoom, and use **Center settlement** to return to the starting house. Focus the map and press an arrow key to change the selected tile with the keyboard.
 
 ## Run locally
 
@@ -13,7 +19,7 @@ npm ci
 npm run dev
 ```
 
-Open the address printed by Vite. The page shows the 3D preview and the initial Historical game state. The preview requires a browser with WebGL 2 support.
+Open the address printed by Vite. The map requires a browser with WebGL 2 support.
 
 Run the browser-independent tests and build the production bundle with the following commands. The preview command serves the build from `dist/` locally.
 
@@ -22,6 +28,8 @@ npm test
 npm run build
 npm run preview
 ```
+
+The production build also creates the standalone `dist/obzory.html` for launch from disk.
 
 ## Documentation
 

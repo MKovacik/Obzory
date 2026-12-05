@@ -1,0 +1,28 @@
+src/main.ts
+  s_8fce1bb0025429::t_9cfcf5d4ddb7ed 3,42,122-123,248,252,258-259,264,286,292-295,352,356,404-407,461
+test/game.test.mjs
+  s_8fce1bb0025429::t_0d0d9d5a1bb1d6 88-97
+src/placement.ts
+  s_8fce1bb0025429::t_9cfcf5d4ddb7ed 3,8-11
+  s_8fce1bb0025429::t_e79b2a83e8a50d 12
+README.md
+  s_8fce1bb0025429::t_9cfcf5d4ddb7ed 11
+src/preview.ts
+  s_8fce1bb0025429::t_a2012d90dee560 292,299,335-340
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0832dee7415f14406226fe767f7cb33a003aae9e",
+  "prompts": {},
+  "sessions": {
+    "s_8fce1bb0025429": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2464f-339d-7d51-b0b1-254417277f4e",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Michal Kovacik <michal.kovacik@telekom.com>"
+    }
+  }
+}

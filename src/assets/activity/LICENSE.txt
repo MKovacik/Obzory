@@ -1,0 +1,13 @@
+KayKit - Character Pack: Adventurers (1.0)
+
+Villager model and walk animations created by Kay Lousberg.
+Licensed under Creative Commons Zero 1.0 Universal (CC0-1.0).
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Source: https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/tree/672074b73ba276876a19e8816ecdc5241817ab47
+Source file: addons/kaykit_character_pack_adventures/Characters/gltf/Rogue.glb
+Source SHA-256: e825437cd4d2ee9c1960b517a74a69101e33eb409ae7fa8cedc7134a998fbb7d
+
+The bundled villager.glb keeps the six skinned body meshes, their rig, the
+original texture, and the Walking_A and Walking_B clips. Other mesh nodes and
+animation data were removed and the remaining binary buffers were repacked.

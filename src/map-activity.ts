@@ -1,0 +1,92 @@
+import { CircleGeometry, Group, Mesh, MeshBasicMaterial, type AnimationMixer } from "three";
+import { activityRoutes, type ActivityRole, type ActivityRoute } from "./activity-routes.ts";
+import type { GameState } from "./game.ts";
+
+type ActorModel = { object: Group; mixer: AnimationMixer };
+type Actor = ActorModel & {
+  points: ActivityRoute["points"];
+  distances: number[];
+  runLength: number;
+  walkTime: number;
+  elapsed: number;
+};
+
+const PAUSE = .65;
+const SPEED = { resident: .63, farmer: .48, hauler: .5 };
+
+export function createMapActivity(create: (role: ActivityRole) => ActorModel, wheelbarrow: Mesh) {
+  const group = new Group();
+  const actors: Actor[] = [];
+  const shadowGeometry = new CircleGeometry(.13, 10).rotateX(-Math.PI / 2);
+  const shadowMaterial = new MeshBasicMaterial({ color: 0x26301f, opacity: .31, transparent: true, depthWrite: false });
+  const models = new Map<ActivityRole, ActorModel[]>();
+
+  function modelFor(role: ActivityRole, index: number): ActorModel {
+    const pool = models.get(role) ?? [];
+    if (pool[index]) return pool[index];
+    const model = create(role);
+    const shadow = new Mesh(shadowGeometry, shadowMaterial);
+    shadow.position.y = .012;
+    model.object.add(shadow);
+    if (role === "hauler") {
+      const cart = wheelbarrow.clone();
+      cart.position.z = .39;
+      model.object.add(cart);
+    }
+    pool.push(model);
+    models.set(role, pool);
+    return model;
+  }
+
+  function position(actor: Actor, seconds: number): void {
+    const oneWay = actor.walkTime + PAUSE;
+    const phase = actor.elapsed % (2 * oneWay);
+    const outbound = phase < oneWay;
+    const time = Math.min(outbound ? phase : phase - oneWay, actor.walkTime);
+    const distance = actor.runLength * (outbound ? time : actor.walkTime - time) / actor.walkTime;
+    const end = actor.distances.findIndex(cumulative => cumulative >= distance);
+    const index = end >= 1 ? end : end === -1 ? actor.points.length - 1 : 1;
+    const start = actor.distances[index - 1];
+    const ratio = (distance - start) / (actor.distances[index] - start);
+    const [x, z] = actor.points[index - 1];
+    const [toX, toZ] = actor.points[index];
+    const dx = toX - x;
+    const dz = toZ - z;
+    const heading = Math.atan2(dx, dz) + (outbound ? 0 : Math.PI);
+    const angle = heading - actor.object.rotation.y;
+    const turn = Math.atan2(Math.sin(angle), Math.cos(angle));
+    actor.object.rotation.y += turn * (seconds ? Math.min(1, seconds * 10) : 1);
+    actor.object.position.set(x + dx * ratio, .022, z + dz * ratio);
+    if (time < actor.walkTime) actor.mixer.update(seconds);
+  }
+
+  function show(state: GameState): void {
+    group.clear();
+    actors.length = 0;
+    const used: Record<ActivityRole, number> = { resident: 0, farmer: 0, hauler: 0 };
+    for (const { role, points: path } of activityRoutes(state)) {
+      const points = path.filter((point, index) => !index || point[0] !== path[index - 1][0] || point[1] !== path[index - 1][1]);
+      const distances = [0];
+      let runLength = 0;
+      for (let index = 1; index < points.length; index++) {
+        runLength += Math.hypot(points[index][0] - points[index - 1][0], points[index][1] - points[index - 1][1]);
+        distances.push(runLength);
+      }
+      if (runLength < .05) continue;
+      const model = modelFor(role, used[role]++);
+      const actor: Actor = { ...model, points, distances, runLength, walkTime: runLength / SPEED[role], elapsed: actors.length * 1.41 + .38 };
+      actors.push(actor);
+      position(actor, 0);
+      group.add(actor.object);
+    }
+  }
+
+  function tick(seconds: number): void {
+    for (const actor of actors) {
+      actor.elapsed += seconds;
+      position(actor, seconds);
+    }
+  }
+
+  return { group, show, tick };
+}

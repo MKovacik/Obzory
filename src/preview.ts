@@ -5,8 +5,10 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import atlas from "./assets/kaykit/hexagons_medieval.png?inline";
+import { loadActivityModels } from "./activity-models.ts";
 import type { BuildingType, GameState } from "./game.ts";
 import { MAP_SIZE, worldPosition, type Tile } from "./map.ts";
+import { createMapActivity } from "./map-activity.ts";
 
 const files = import.meta.glob<string>("./assets/kaykit/*.gltf", { query: "?raw", import: "default", eager: true });
 const buildings: Record<BuildingType, string> = {
@@ -74,6 +76,10 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
   if (!context) throw new Error("WebGL 2 is unavailable.");
   const renderer = new WebGLRenderer({ canvas, context });
 
+  const people = loadActivityModels().catch(error => {
+    console.warn("Could not load map activity.", error);
+    return null;
+  });
   const loader = new GLTFLoader();
   const models = new Map<string, Mesh>();
   await Promise.all(Object.entries(files).map(async ([path, source]) => {
@@ -99,6 +105,9 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
   const scene = new Scene();
   const terrain = new Group();
   const settlement = new Group();
+  const characters = await people;
+  const activity = characters && createMapActivity(characters.create, models.get("wheelbarrow")!);
+  if (activity) scene.add(activity.group);
   const ghost = new Group();
   const ghostModels = new Map<string, Mesh>();
   const marker = new Mesh(new RingGeometry(0.94, 1.07, 6, 1, Math.PI / 6), new MeshBasicMaterial({ color: 0xffe6a1, depthTest: false }));
@@ -129,10 +138,12 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
   let zoom = 13;
   let previousState: GameState | undefined;
   let pickable: { mesh: InstancedMesh; ids: number[] }[] = [];
-  let renderPending = false;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let drawRequested = false;
+  let frame: number | null = null;
+  let lastMotionFrame: number | null = null;
 
   function render(): void {
-    renderPending = false;
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     if (!width || !height) return;
@@ -151,10 +162,33 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
     renderer.render(scene, camera);
   }
 
+  function activityInView(): boolean {
+    if (!activity || reducedMotion.matches || canvas.hidden || !canvas.clientHeight || zoom > 23) return false;
+    // Include the ground projection of the angled camera and a margin for entering the view.
+    const range = zoom * (canvas.clientWidth / canvas.clientHeight + 1.6) + 2;
+    return activity.group.children.some(child => Math.abs(child.position.x - focus.x) < range && Math.abs(child.position.z - focus.z) < range);
+  }
+
+  function drawFrame(timestamp: number): void {
+    frame = null;
+    if (document.hidden) return;
+    const animate = activityInView();
+    const elapsed = lastMotionFrame === null ? 0 : timestamp - lastMotionFrame;
+    const motionDue = animate && (lastMotionFrame === null || elapsed >= 32);
+    if (motionDue) {
+      activity?.tick(Math.min(elapsed / 1000, .1));
+      lastMotionFrame = timestamp;
+    } else if (!animate) {
+      lastMotionFrame = null;
+    }
+    if (drawRequested || motionDue) render();
+    drawRequested = false;
+    if (animate) frame = requestAnimationFrame(drawFrame);
+  }
+
   function requestRender(): void {
-    if (renderPending) return;
-    renderPending = true;
-    requestAnimationFrame(render);
+    drawRequested = true;
+    if (frame === null && !document.hidden) frame = requestAnimationFrame(drawFrame);
   }
 
   function center(): void {
@@ -236,6 +270,12 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
       place(settlement, Object.entries(state.buildings).map(([id, building]) => ({
         id: Number(id), angle: 0, name: building.type === "field" && !building.sown ? "building_dirt" : buildings[building.type],
       })), state);
+    }
+
+    if (previousState?.valley !== state.valley || previousState.buildings !== state.buildings
+      || previousState.season !== state.season || previousState.households !== state.households
+      || (previousState.tools > 0) !== (state.tools > 0)) {
+      activity?.show(state);
     }
 
     if (previousState?.season !== state.season) {
@@ -365,5 +405,14 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
   }, { passive: false });
   new ResizeObserver(requestRender).observe(canvas);
   canvas.addEventListener("webglcontextrestored", requestRender);
+  reducedMotion.addEventListener("change", requestRender);
+  document.addEventListener("visibilitychange", () => {
+    lastMotionFrame = null;
+    if (!document.hidden) requestRender();
+    else if (frame !== null) {
+      cancelAnimationFrame(frame);
+      frame = null;
+    }
+  });
   return { show, center, scaleZoom, revealTile, thumbnails };
 }

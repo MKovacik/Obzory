@@ -1,16 +1,19 @@
-import { EVENTS, type Effect, type EventContext } from "./events.ts";
+import { DROUGHT_FOOD_LOSS, EVENTS, type Effect, type EventContext } from "./events.ts";
 import { borders, buildable, generateValley, randomStep, type Valley } from "./map.ts";
 
 export const SEASONS = ["spring", "summer", "autumn", "winter"] as const;
 export type Season = typeof SEASONS[number];
 export const VILLAGE_GOAL = { households: 2, food: 4, wood: 4 } as const;
+const FIELD_YIELD = { meadow: 8, riverside: 10 };
+const TIMBER_YIELD = { forest: 3, nearLogging: 4 };
+const HARVEST_STORAGE_LOSS = 1;
 
 export const BUILDINGS = {
-  house: { name: "House", work: 2, wood: 3, description: "Makes room for another household." },
-  field: { name: "Field", work: 2, wood: 0, description: "Spring sowing produces food in autumn." },
-  logging: { name: "Logging site", work: 2, wood: 2, description: "Improves gathering on nearby forest tiles." },
-  granary: { name: "Granary", work: 3, wood: 4, description: "Prevents the autumn storage loss." },
-  well: { name: "Well", work: 2, wood: 2, description: "Reduces losses from drought." },
+  house: { name: "House", work: 2, wood: 3, description: "Makes room for 1 more household." },
+  field: { name: "Field", work: 2, wood: 0, description: `Spring sowing yields ${FIELD_YIELD.meadow} food in autumn, ${FIELD_YIELD.riverside} by a river.` },
+  logging: { name: "Logging site", work: 2, wood: 2, description: `Gather ${TIMBER_YIELD.nearLogging} wood from nearby forests per trip. Build beside a forest.` },
+  granary: { name: "Granary", work: 3, wood: 4, description: `Keeps ${HARVEST_STORAGE_LOSS} food that would be lost after a harvest.` },
+  well: { name: "Well", work: 2, wood: 2, description: `Saves ${DROUGHT_FOOD_LOSS.withoutWell - DROUGHT_FOOD_LOSS.withWell} food if summer drought hits.` },
 } as const;
 export type BuildingType = keyof typeof BUILDINGS;
 export interface Building {
@@ -77,6 +80,20 @@ export interface ActionPreview {
   reason?: string;
 }
 
+function fieldYield(state: GameState, tile: number): number {
+  return borders(state.valley.tiles, tile, "river") ? FIELD_YIELD.riverside : FIELD_YIELD.meadow;
+}
+
+export function buildingBenefit(state: GameState, building: BuildingType, tile?: number, existing?: Building): string {
+  if (!existing && (building === "granary" || building === "well") && Object.values(state.buildings).some(item => item.type === building)) {
+    return building === "granary" ? "Your granary already prevents harvest storage loss." : "Your well already reduces drought losses.";
+  }
+  if (building !== "field" || tile === undefined) return BUILDINGS[building].description;
+  const sown = existing?.sown ?? (state.season === "spring");
+  const timing = sown ? "this autumn" : "in autumn after the next spring sowing";
+  return `Yields ${fieldYield(state, tile)} food ${timing}.`;
+}
+
 function timberGain(state: GameState, tile: number): number {
   const { q, r } = state.valley.tiles[tile];
   const improved = Object.entries(state.buildings).some(([id, building]) => {
@@ -85,7 +102,7 @@ function timberGain(state: GameState, tile: number): number {
     const dr = r - site.r;
     return building.type === "logging" && Math.max(Math.abs(dq), Math.abs(dr), Math.abs(dq + dr)) <= 2;
   });
-  return improved ? 4 : 3;
+  return improved ? TIMBER_YIELD.nearLogging : TIMBER_YIELD.forest;
 }
 
 export function actionRestriction(state: GameState, work: number, wood: number): string | undefined {
@@ -106,6 +123,7 @@ export function previewAction(state: GameState, action: Action): ActionPreview {
       preview = { work: building.work, wood: building.wood, effect: building.description };
       if (!tile || !buildable(tile) || state.buildings[action.tile]) preview.reason = "Choose an empty meadow tile.";
       else if (action.building === "logging" && !borders(state.valley.tiles, action.tile, "forest")) preview.reason = "A logging site needs an adjacent forest.";
+      else preview.effect = buildingBenefit(state, action.building, action.tile);
       break;
     }
     case "gather":
@@ -174,11 +192,11 @@ function advanceSeason(state: GameState): GameState {
   if (autumn) {
     for (const [id, building] of Object.entries(buildings)) {
       if (building.type !== "field" || !building.sown) continue;
-      harvest += 8 + (borders(state.valley.tiles, Number(id), "river") ? 2 : 0);
+      harvest += fieldYield(state, Number(id));
       buildings[Number(id)] = { ...building, sown: false };
     }
   }
-  const storageLoss = harvest && !Object.values(buildings).some(building => building.type === "granary") ? 1 : 0;
+  const storageLoss = harvest && !Object.values(buildings).some(building => building.type === "granary") ? HARVEST_STORAGE_LOSS : 0;
   const foodNeeded = state.households * (winter ? 2 : 1);
   const woodNeeded = winter ? state.households * 2 : 0;
   const foodUsed = Math.min(state.food + harvest - storageLoss, foodNeeded);

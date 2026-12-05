@@ -1,4 +1,4 @@
-import { BUILDINGS, VILLAGE_GOAL, createInitialGameState, performAction, previewAction, type Action, type BuildingType } from "./game.ts";
+import { BUILDINGS, VILLAGE_GOAL, buildingBenefit, createInitialGameState, performAction, previewAction, type Action, type BuildingType } from "./game.ts";
 import { EVENTS } from "./events.ts";
 import { DIRECTIONS, borders, indexAt } from "./map.ts";
 import { buildingLocations } from "./placement.ts";
@@ -26,14 +26,21 @@ const previewError = element("preview-error");
 const dialog = element<HTMLDialogElement>("confirm");
 const reportDialog = element<HTMLDialogElement>("report-dialog");
 const menuDialog = element<HTMLDialogElement>("menu-dialog");
+const resourceDialog = element<HTMLDialogElement>("resource-dialog");
 const seed = element<HTMLInputElement>("seed");
 const file = element<HTMLInputElement>("import-save");
 const status = element("save-status");
-const noCandidates: readonly number[] = [];
+const resourceDetails: Record<string, string> = {
+  "work-points": "Spend work points on building, gathering wood, and responding to events. Spending the last point ends the season.",
+  food: "Households eat 1 food per season and 2 in winter. Fields sown in spring produce food at the end of autumn.",
+  wood: "Use wood for construction and winter heating. Each household needs 2 wood in winter. Select a forest to gather more.",
+  households: "Each house has room for 1 household. A new household can arrive outside winter if a house is free and at least 5 food remains after the season’s consumption.",
+};
 let state = createInitialGameState(randomSeed());
 let selected = state.valley.start;
 let panel: "build" | "tile" | null = null;
-let placement: { building: BuildingType; eligible: number[] } | null = null;
+let placement: { building: BuildingType; eligible: number[]; focused: number | null; hovered: number | null } | null = null;
+let justBuilt: number | null = null;
 let view: Awaited<ReturnType<typeof mountPreview>> | undefined;
 let confirmed: (() => void) | undefined;
 
@@ -80,15 +87,22 @@ dialog.addEventListener("submit", event => {
 });
 dialog.addEventListener("cancel", () => { confirmed = undefined; });
 
-function openReport(): void {
+function openReport(construction = ""): void {
   if (!state.report) return;
+  element("report-construction").textContent = construction;
+  element("report-construction").hidden = !construction;
   if (!reportDialog.open) reportDialog.showModal();
   reportDialog.scrollTop = 0;
   element("report-title").focus();
 }
 
 function costLabel(work: number, wood: number): string {
-  return wood ? `${work} work · ${wood} wood` : `${work} work`;
+  const points = `${work} work ${work === 1 ? "point" : "points"}`;
+  return wood ? `${points} + ${wood} wood` : points;
+}
+
+function announce(message: string): void {
+  element("map-announcement").textContent = message;
 }
 
 function submit(action: Action): void {
@@ -101,10 +115,16 @@ function submit(action: Action): void {
     if (next === state) return;
     state = next;
     if (action.type === "build" || transition) placement = null;
-    if (action.type === "build") panel = "tile";
+    let construction = "";
+    if (action.type === "build") {
+      panel = "tile";
+      justBuilt = action.tile;
+      construction = `${BUILDINGS[action.building].name} built.`;
+      announce(construction);
+    }
     persist();
     update();
-    if (transition) openReport();
+    if (transition) openReport(construction);
     else if (action.type === "respond") element("report-title").focus({ preventScroll: true });
     else if (action.type === "build") canvas.focus();
   };
@@ -112,7 +132,7 @@ function submit(action: Action): void {
   if (transition) {
     const final = state.season === "winter" && state.year === 2;
     const title = final ? "Finish the scenario?" : "Advance to the next season?";
-    const cost = action.type === "end" ? "" : `This action spends your last ${costLabel(preview.work, preview.wood)}. `;
+    const cost = action.type === "end" ? "" : `This action costs ${costLabel(preview.work, preview.wood)} and uses the rest of your work points. `;
     const label = action.type === "end" ? (final ? "Finish scenario" : "End season") : "Confirm action";
     schedule(title, cost + preview.effect, label, apply);
   } else {
@@ -149,9 +169,23 @@ function drawReport(): void {
     return;
   }
   element("report-title").textContent = `${capitalize(report.season)} · Year ${report.year} summary`;
-  target.replaceChildren(paragraph(
-    `Harvest +${report.harvest} food · Storage loss −${report.storageLoss} · Food used ${report.foodUsed}/${report.foodNeeded} · Fuel used ${report.woodUsed}/${report.woodNeeded} · New households +${report.arrivals}`,
-  ));
+  const summary = document.createElement("dl");
+  summary.className = "report-summary";
+  const metrics = [
+    ["Harvest", `${report.harvest} food gathered`],
+    ["Storage", `${report.storageLoss} food lost after harvest`],
+    ["Meals", `${report.foodUsed} of ${report.foodNeeded} food needed`],
+    ["Heating", report.woodNeeded ? `${report.woodUsed} of ${report.woodNeeded} wood needed` : "No wood needed this season"],
+    ["New households", String(report.arrivals)],
+  ];
+  for (const [label, value] of metrics) {
+    const term = document.createElement("dt");
+    const detail = document.createElement("dd");
+    term.textContent = label;
+    detail.textContent = value;
+    summary.append(term, detail);
+  }
+  target.replaceChildren(summary);
 
   if (!state.events.length) return;
   const grid = document.createElement("div");
@@ -187,10 +221,23 @@ function drawOutcome(): void {
 function drawTile(): void {
   const tile = state.valley.tiles[selected];
   const building = state.buildings[selected];
-  element("tile-title").textContent = tile.road ? "Road" : capitalize(tile.terrain);
-  const occupancy = building ? BUILDINGS[building.type].name : "Unoccupied";
-  const riverside = borders(state.valley.tiles, selected, "river") ? " · Riverside" : "";
-  element("tile-details").textContent = `Tile ${selected + 1} · ${occupancy}${riverside}`;
+  const terrain = tile.road ? "Road" : capitalize(tile.terrain);
+  element("tile-title").textContent = building ? BUILDINGS[building.type].name : terrain;
+  const riverside = borders(state.valley.tiles, selected, "river");
+  element("tile-details").textContent = [building && terrain, riverside && "Riverside"].filter(Boolean).join(" · ");
+  const confirmation = element("tile-confirmation");
+  confirmation.hidden = selected !== justBuilt;
+  confirmation.textContent = building ? `${BUILDINGS[building.type].name} built.` : "";
+  const effects = {
+    meadow: riverside ? "An open site for construction. Fields beside a river produce more food and expose supplies to flood events." : "An open site for construction.",
+    forest: "Gather wood here for construction and winter fuel.",
+    river: "Fields beside the river produce more food and expose supplies to flood events.",
+    lake: "A lake. Build on a nearby open meadow.",
+    hill: "A hillside. Build on a nearby open meadow.",
+    mountain: "Rocky ground. Build on a nearby open meadow.",
+  };
+  element("tile-effect").textContent = building ? buildingBenefit(state, building.type, selected, building)
+    : tile.road ? "The road occupies this hex. Build on a nearby open meadow." : effects[tile.terrain];
   const actions = element("actions");
   actions.replaceChildren();
   if (tile.terrain === "forest") {
@@ -210,19 +257,66 @@ function drawCatalogue(): void {
   for (const building of Object.keys(BUILDINGS) as BuildingType[]) {
     const spec = BUILDINGS[building];
     const { ids, reason } = buildingLocations(state, building);
-    const advance = !reason && spec.work === state.workPoints ? " · ends season" : "";
-    const choose = () => {
-      placement = { building, eligible: ids };
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "build-card";
+    card.disabled = Boolean(reason);
+    const artwork = document.createElement("span");
+    artwork.className = "build-art";
+    const thumbnail = view?.thumbnails.cards.get(building);
+    if (thumbnail) {
+      const image = new Image(192, 144);
+      image.alt = "";
+      image.src = thumbnail;
+      artwork.append(image);
+    }
+    const name = document.createElement("span");
+    name.className = "build-name";
+    name.textContent = spec.name;
+    const cost = document.createElement("span");
+    cost.className = "build-cost";
+    cost.textContent = costLabel(spec.work, spec.wood);
+    const benefit = document.createElement("span");
+    benefit.className = "build-benefit";
+    benefit.textContent = buildingBenefit(state, building);
+    const note = document.createElement("span");
+    note.className = "build-note";
+    note.textContent = reason ?? (spec.work === state.workPoints ? "Ends the season" : "");
+    card.append(artwork, name, cost, benefit, note);
+    card.addEventListener("click", () => {
+      placement = { building, eligible: ids, focused: ids.includes(selected) ? selected : null, hovered: null };
       showPanel(null);
-      element("placement-hint").textContent = "Choose a highlighted hex.";
+      announce(`Placing ${spec.name}. Pick a highlighted hex, or use the arrow keys and press Enter to build.`);
       canvas.focus();
-    };
-    catalogue.append(actionRow(spec.name, costLabel(spec.work, spec.wood) + advance, spec.description, choose, reason));
+    });
+    catalogue.append(card);
   }
 }
 
+function placementTarget(): number | null {
+  return placement?.hovered ?? placement?.focused ?? null;
+}
+
 function drawMap(): void {
-  view?.show(state, selected, placement?.eligible ?? noCandidates);
+  view?.show(state, selected, placement && {
+    building: placement.building,
+    eligible: placement.eligible,
+    target: placementTarget(),
+  });
+}
+
+function describePlacement(): string {
+  if (!placement) return "";
+  const tile = placementTarget();
+  if (tile === null) return "Choose a highlighted hex to build.";
+  const { reason, effect } = previewAction(state, { type: "build", tile, building: placement.building });
+  return reason ?? effect;
+}
+
+function updatePlacement(): void {
+  if (!placement) return;
+  element("placement-hint").textContent = describePlacement();
+  drawMap();
 }
 
 function drawPanels(): void {
@@ -235,6 +329,11 @@ function drawPanels(): void {
     const spec = BUILDINGS[placement.building];
     const advance = spec.work === state.workPoints ? " · ends season" : "";
     element("placement-name").textContent = `${spec.name} · ${costLabel(spec.work, spec.wood)}${advance}`;
+    element("placement-hint").textContent = describePlacement();
+    const image = element<HTMLImageElement>("placement-image");
+    const thumbnail = view?.thumbnails.cards.get(placement.building);
+    image.hidden = !thumbnail;
+    if (thumbnail) image.src = thumbnail;
   }
   if (panel === "tile") drawTile();
   if (panel === "build") drawCatalogue();
@@ -243,12 +342,14 @@ function drawPanels(): void {
 
 function showPanel(next: typeof panel): void {
   if (next) placement = null;
+  if (next !== "tile") justBuilt = null;
   panel = next;
   drawPanels();
   if (next === "build") element("build-title").focus();
 }
 
 function targetTile(id: number, place: boolean): void {
+  if (selected !== id) justBuilt = null;
   selected = id;
   if (!placement) {
     showPanel("tile");
@@ -256,18 +357,21 @@ function targetTile(id: number, place: boolean): void {
   }
 
   const action: Action = { type: "build", tile: id, building: placement.building };
-  const { reason } = previewAction(state, action);
+  const { reason, effect } = previewAction(state, action);
+  placement.focused = id;
+  placement.hovered = null;
+  updatePlacement();
   if (place && !reason) {
     submit(action);
     return;
   }
-  element("placement-hint").textContent = reason ?? "Press Enter to place here, or tap a highlighted hex.";
-  drawMap();
+  announce(reason ?? `${effect} Press Enter to build here.`);
 }
 
 function cancelPlacement(): void {
   placement = null;
   drawPanels();
+  announce("Placement canceled.");
   element("build").focus();
 }
 
@@ -293,13 +397,21 @@ element("close-build").addEventListener("click", () => { showPanel(null); elemen
 element("close-tile").addEventListener("click", () => { showPanel(null); element("inspect").focus(); });
 element("cancel-placement").addEventListener("click", cancelPlacement);
 element("game-menu").addEventListener("click", () => menuDialog.showModal());
-element("open-report").addEventListener("click", openReport);
+element("open-report").addEventListener("click", () => openReport());
 element("center").addEventListener("click", () => view?.center());
 element("zoom-in").addEventListener("click", () => view?.scaleZoom(0.8));
 element("zoom-out").addEventListener("click", () => view?.scaleZoom(1.25));
 
+for (const button of document.querySelectorAll<HTMLButtonElement>("[data-resource]")) {
+  button.addEventListener("click", () => {
+    element("resource-title").textContent = button.querySelector("span")!.textContent;
+    element("resource-detail").textContent = resourceDetails[button.dataset.resource!];
+    resourceDialog.showModal();
+  });
+}
+
 document.addEventListener("keydown", event => {
-  if (event.key !== "Escape" || dialog.open || menuDialog.open || reportDialog.open) return;
+  if (event.key !== "Escape" || dialog.open || menuDialog.open || reportDialog.open || resourceDialog.open) return;
   if (placement) cancelPlacement();
   else if (panel) {
     const control = panel === "build" ? "build" : "inspect";
@@ -311,7 +423,9 @@ document.addEventListener("keydown", event => {
 canvas.addEventListener("keydown", event => {
   if (placement && (event.key === "Enter" || event.key === " ")) {
     event.preventDefault();
-    targetTile(selected, true);
+    const tile = placementTarget();
+    if (tile === null) announce("Choose a highlighted hex to build.");
+    else targetTile(tile, true);
     return;
   }
   const direction = { ArrowRight: 0, ArrowDown: 1, ArrowLeft: 3, ArrowUp: 4 }[event.key];
@@ -332,6 +446,7 @@ function loadState(next: typeof state): void {
   seed.value = String(state.seed);
   panel = null;
   placement = null;
+  justBuilt = null;
   persist();
   update();
 }
@@ -387,9 +502,18 @@ canvas.addEventListener("webglcontextlost", () => showPreview(false));
 canvas.addEventListener("webglcontextrestored", () => showPreview(true));
 update();
 try {
-  view = await mountPreview(canvas, id => targetTile(id, true));
+  view = await mountPreview(canvas, id => targetTile(id, true), id => {
+    if (!placement || placement.hovered === id) return;
+    placement.hovered = id;
+    updatePlacement();
+  });
+  for (const [resource, src] of view.thumbnails.icons) {
+    const icon = document.querySelector<HTMLImageElement>(`[data-resource="${resource}"] img`)!;
+    icon.src = src;
+    icon.hidden = false;
+  }
   showPreview(true);
-  drawMap();
+  drawPanels();
 } catch (error) {
   showPreview(false);
   console.error("Could not start the 3D map.", error);

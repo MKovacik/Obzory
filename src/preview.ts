@@ -1,17 +1,54 @@
 import {
-  Color, DirectionalLight, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
-  Object3D, OrthographicCamera, Plane, Raycaster, RingGeometry, Scene, Vector2, Vector3, WebGLRenderer,
+  Box3, CircleGeometry, Color, DirectionalLight, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
+  Object3D, OrthographicCamera, Plane, Raycaster, RingGeometry, Scene, Vector2, Vector3, WebGLRenderer, type Material,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import atlas from "./assets/kaykit/hexagons_medieval.png?inline";
-import type { GameState } from "./game.ts";
+import type { BuildingType, GameState } from "./game.ts";
 import { MAP_SIZE, worldPosition, type Tile } from "./map.ts";
 
 const files = import.meta.glob<string>("./assets/kaykit/*.gltf", { query: "?raw", import: "default", eager: true });
-const buildings = {
+const buildings: Record<BuildingType, string> = {
   house: "building_home_A_red", field: "building_grain", logging: "building_lumbermill_red",
   granary: "building_home_B_yellow", well: "building_well_red",
 };
+const resources = { "work-points": "wheelbarrow", food: "sack", wood: "resource_lumber", households: buildings.house };
+
+export interface PlacementPreview {
+  building: BuildingType;
+  eligible: readonly number[];
+  target: number | null;
+}
+
+function renderThumbnails(renderer: WebGLRenderer, models: ReadonlyMap<string, Mesh>) {
+  const scene = new Scene();
+  const subject = new Group();
+  const light = new DirectionalLight(0xffefd8, 2.4);
+  light.position.set(-3, 5, 4);
+  scene.add(subject, light, new HemisphereLight(0xf1fffa, 0x596550, 1.9));
+  renderer.setClearColor(0, 0);
+  renderer.setSize(192, 144, false);
+
+  function snapshot(name: string, withBase: boolean): string {
+    subject.clear();
+    if (withBase) subject.add(models.get("hex_grass")!.clone());
+    subject.add(models.get(name)!.clone());
+    const bounds = new Box3().setFromObject(subject);
+    const center = bounds.getCenter(new Vector3());
+    const size = bounds.getSize(new Vector3());
+    const vertical = Math.max(size.y, Math.hypot(size.x, size.z) * .63) * .72;
+    const horizontal = vertical * 4 / 3;
+    const camera = new OrthographicCamera(-horizontal, horizontal, vertical, -vertical, .1, 25);
+    camera.position.copy(center).add(new Vector3(3.2, 4, 5.2));
+    camera.lookAt(center);
+    renderer.render(scene, camera);
+    return renderer.domElement.toDataURL();
+  }
+
+  const cards = new Map(Object.entries(buildings).map(([type, name]) => [type, snapshot(name, true)]));
+  const icons = new Map(Object.entries(resources).map(([type, name]) => [type, snapshot(name, false)]));
+  return { cards, icons };
+}
 
 function ground(tile: Tile): [string, number] {
   if (tile.riverEdges) {
@@ -26,11 +63,10 @@ function ground(tile: Tile): [string, number] {
   return [tile.terrain === "lake" ? "hex_water" : "hex_grass", 0];
 }
 
-export async function mountPreview(canvas: HTMLCanvasElement, select: (id: number) => void) {
-  const context = canvas.getContext("webgl2", { antialias: true });
+export async function mountPreview(canvas: HTMLCanvasElement, select: (id: number) => void, hover: (id: number | null) => void) {
+  const context = canvas.getContext("webgl2", { alpha: true, antialias: true });
   if (!context) throw new Error("WebGL 2 is unavailable.");
   const renderer = new WebGLRenderer({ canvas, context });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
   const loader = new GLTFLoader();
   const models = new Map<string, Mesh>();
@@ -42,22 +78,33 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
     if (!mesh) throw new Error(`KayKit model is missing its mesh: ${path}`);
     models.set(path.split("/").at(-1)!.replace(".gltf", ""), mesh);
   }));
+  const thumbnails = renderThumbnails(renderer, models);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
   const scene = new Scene();
   const terrain = new Group();
   const settlement = new Group();
+  const ghost = new Group();
+  const ghostModels = new Map<string, Mesh>();
   const marker = new Mesh(new RingGeometry(0.94, 1.07, 6, 1, Math.PI / 6), new MeshBasicMaterial({ color: 0xffe6a1, depthTest: false }));
   marker.rotation.x = -Math.PI / 2;
   marker.renderOrder = 2;
-  const placementOutline = new RingGeometry(0.86, 1.03, 6, 1, Math.PI / 6).rotateX(-Math.PI / 2);
-  const candidates = new InstancedMesh(placementOutline, new MeshBasicMaterial({ color: 0x25462d }), MAP_SIZE ** 2);
+  const placementOutline = new RingGeometry(0.88, 0.99, 6, 1, Math.PI / 6).rotateX(-Math.PI / 2);
+  const placementFill = new CircleGeometry(0.88, 6, Math.PI / 6).rotateX(-Math.PI / 2);
+  const candidates = new InstancedMesh(placementOutline, new MeshBasicMaterial({ color: 0xf3d18c }), MAP_SIZE ** 2);
+  const candidateFill = new InstancedMesh(placementFill, new MeshBasicMaterial({ color: 0xffd385, transparent: true, opacity: .23, depthWrite: false }), MAP_SIZE ** 2);
   candidates.count = 0;
   candidates.frustumCulled = false;
-  candidates.renderOrder = 1;
+  candidateFill.count = 0;
+  candidateFill.frustumCulled = false;
+  candidateFill.renderOrder = 1;
+  const activeOutline = new Mesh(marker.geometry, new MeshBasicMaterial({ color: 0xfff4ce, transparent: true, depthWrite: false }));
+  activeOutline.rotation.copy(marker.rotation);
+  activeOutline.renderOrder = 2;
   let previousCandidates: readonly number[] | undefined;
   const daylight = new DirectionalLight(0xffefd8, 2.4);
   daylight.position.set(-25, 45, 28);
-  scene.add(terrain, settlement, candidates, marker, daylight, new HemisphereLight(0xf1fffa, 0x596550, 1.9));
+  scene.add(terrain, settlement, candidates, candidateFill, marker, activeOutline, ghost, daylight, new HemisphereLight(0xf1fffa, 0x596550, 1.9));
 
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 250);
   const focus = new Vector3();
@@ -82,7 +129,10 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
     camera.position.copy(focus).add(rig);
     camera.lookAt(focus);
     camera.updateProjectionMatrix();
-    renderer.setSize(width, height, false);
+    const ratio = renderer.getPixelRatio();
+    if (canvas.width !== Math.floor(width * ratio) || canvas.height !== Math.floor(height * ratio)) {
+      renderer.setSize(width, height, false);
+    }
     renderer.render(scene, camera);
   }
 
@@ -136,15 +186,18 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
     }
   }
 
-  function show(state: GameState, selected: number, eligible: readonly number[]): void {
+  function show(state: GameState, selected: number, placement: PlacementPreview | null): void {
+    const eligible = placement?.eligible;
     if (previousCandidates !== eligible || previousState?.valley !== state.valley) {
       const matrix = new Matrix4();
-      for (const [index, id] of eligible.entries()) {
+      for (const [index, id] of (eligible ?? []).entries()) {
         const [x, z] = worldPosition(state.valley.tiles[id]);
         candidates.setMatrixAt(index, matrix.makeTranslation(x, 0.035, z));
+        candidateFill.setMatrixAt(index, matrix);
       }
-      candidates.count = eligible.length;
+      candidates.count = candidateFill.count = eligible?.length ?? 0;
       candidates.instanceMatrix.needsUpdate = true;
+      candidateFill.instanceMatrix.needsUpdate = true;
       previousCandidates = eligible;
     }
     if (previousState?.valley !== state.valley) {
@@ -170,10 +223,37 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
       })), state);
     }
 
-    daylight.color.set({ spring: 0xfff0de, summer: 0xffe1b5, autumn: 0xffc48f, winter: 0xe7eeff }[state.season]);
-    scene.background = new Color({ spring: 0xc7d6bc, summer: 0xd3dab1, autumn: 0xd6c6a9, winter: 0xc5d5e0 }[state.season]);
+    if (previousState?.season !== state.season) {
+      daylight.color.set({ spring: 0xfff0de, summer: 0xffe1b5, autumn: 0xffc48f, winter: 0xe7eeff }[state.season]);
+      scene.background = new Color({ spring: 0xc7d6bc, summer: 0xd3dab1, autumn: 0xd6c6a9, winter: 0xc5d5e0 }[state.season]);
+    }
     const [x, z] = worldPosition(state.valley.tiles[selected]);
     marker.position.set(x, 0.052, z);
+    marker.visible = !placement;
+    ghost.visible = activeOutline.visible = false;
+    if (placement && placement.target !== null && placement.eligible.includes(placement.target)) {
+      const [x, z] = worldPosition(state.valley.tiles[placement.target]);
+      const name = placement.building === "field" && state.season !== "spring" ? "building_dirt" : buildings[placement.building];
+      let model = ghostModels.get(name);
+      if (!model) {
+        model = models.get(name)!.clone();
+        const material = model.material;
+        const translucent = (source: Material) => {
+          const copy = source.clone();
+          copy.transparent = true;
+          copy.opacity = .76;
+          copy.depthWrite = false;
+          return copy;
+        };
+        model.material = Array.isArray(material) ? material.map(translucent) : translucent(material);
+        model.renderOrder = 3;
+        ghostModels.set(name, model);
+      }
+      if (ghost.children[0] !== model) ghost.clear().add(model);
+      ghost.position.set(x, 0.015, z);
+      activeOutline.position.set(x, 0.05, z);
+      ghost.visible = activeOutline.visible = true;
+    }
     const newMap = previousState?.valley !== state.valley;
     previousState = state;
     if (newMap) center();
@@ -199,6 +279,13 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
     return ray.ray.intersectPlane(groundPlane, new Vector3());
   }
 
+  function pickTile(x: number, y: number): number | null {
+    cast(x, y);
+    const hit = ray.intersectObjects(pickable.map(item => item.mesh), false)[0];
+    if (!hit || hit.instanceId === undefined) return null;
+    return pickable.find(item => item.mesh === hit.object)!.ids[hit.instanceId];
+  }
+
   const pointers = new Map<number, Vector2>();
   let origin = new Vector2();
   let dragged = false;
@@ -216,11 +303,17 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
   });
   canvas.addEventListener("pointermove", event => {
     const before = pointers.get(event.pointerId);
-    if (!before) return;
+    if (!before) {
+      if (!pointers.size && candidates.count && event.pointerType !== "touch") {
+        hover(pickTile(event.clientX, event.clientY));
+      }
+      return;
+    }
     const point = new Vector2(event.clientX, event.clientY);
     pointers.set(event.pointerId, point);
     if (!dragged && origin.distanceTo(point) < 5) return;
     dragged = true;
+    hover(null);
     if (pointers.size > 1) {
       const other = [...pointers.entries()].find(([id]) => id !== event.pointerId)![1];
       scaleZoom(Math.max(8, before.distanceTo(other)) / Math.max(8, point.distanceTo(other)));
@@ -237,20 +330,18 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
   });
   canvas.addEventListener("pointerup", event => {
     if (!pointers.delete(event.pointerId) || dragged) return;
-    cast(event.clientX, event.clientY);
-    const hit = ray.intersectObjects(pickable.map(item => item.mesh), false)[0];
-    if (hit && hit.instanceId !== undefined) {
-      const target = pickable.find(item => item.mesh === hit.object)!;
-      select(target.ids[hit.instanceId]);
-    }
+    const tile = pickTile(event.clientX, event.clientY);
+    if (tile !== null) select(tile);
   });
+  canvas.addEventListener("pointerleave", () => hover(null));
   canvas.addEventListener("pointercancel", event => pointers.delete(event.pointerId));
   canvas.addEventListener("lostpointercapture", event => pointers.delete(event.pointerId));
   canvas.addEventListener("wheel", event => {
     event.preventDefault();
+    hover(null);
     scaleZoom(Math.exp(event.deltaY * (event.deltaMode ? 0.025 : 0.0015)));
   }, { passive: false });
   new ResizeObserver(requestRender).observe(canvas);
   canvas.addEventListener("webglcontextrestored", requestRender);
-  return { show, center, scaleZoom, revealTile };
+  return { show, center, scaleZoom, revealTile, thumbnails };
 }

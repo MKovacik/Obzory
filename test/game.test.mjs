@@ -85,6 +85,16 @@ test("the build catalogue explains why an unaffordable structure is unavailable"
   assert.deepEqual(buildingLocations({ ...state, workPoints: 1 }, "field"), { ids: [], reason: "Not enough work points." });
 });
 
+test("the selected hex catalogue validates the chosen site without looking for alternatives", () => {
+  const state = createInitialGameState(42);
+  const openMeadow = buildingLocations(state, "field").ids.find(id => !borders(state.valley.tiles, id, "forest"));
+  assert.deepEqual(buildingLocations(state, "field", openMeadow), { ids: [openMeadow] });
+  assert.ok(buildingLocations(state, "logging").ids.length > 0);
+  assert.deepEqual(buildingLocations(state, "logging", openMeadow), { ids: [], reason: "A logging site needs an adjacent forest." });
+  assert.deepEqual(buildingLocations(state, "field", state.valley.start), { ids: [], reason: "Choose an empty meadow tile." });
+  assert.deepEqual(buildingLocations({ ...state, wood: 0 }, "house", openMeadow), { ids: [], reason: "Not enough wood." });
+});
+
 test("field placement previews the harvest for the selected hex and sowing season", () => {
   const spring = createInitialGameState(42);
   const summer = end(spring);

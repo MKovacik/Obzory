@@ -289,12 +289,14 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
   const pointers = new Map<number, Vector2>();
   let origin = new Vector2();
   let dragged = false;
+  let clickedTile: number | null = null;
   canvas.addEventListener("pointerdown", event => {
     if (event.button !== 0) return;
     const point = new Vector2(event.clientX, event.clientY);
     if (pointers.size === 0) {
       origin = point;
       dragged = false;
+      clickedTile = null;
     } else {
       dragged = true;
     }
@@ -330,7 +332,12 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
   });
   canvas.addEventListener("pointerup", event => {
     if (!pointers.delete(event.pointerId) || dragged) return;
-    const tile = pickTile(event.clientX, event.clientY);
+    clickedTile = pickTile(event.clientX, event.clientY);
+  });
+  // Open panels on click so the same tap cannot also activate a newly revealed button.
+  canvas.addEventListener("click", () => {
+    const tile = clickedTile;
+    clickedTile = null;
     if (tile !== null) select(tile);
   });
   canvas.addEventListener("pointerleave", () => hover(null));

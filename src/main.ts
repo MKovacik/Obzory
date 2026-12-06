@@ -717,6 +717,11 @@ canvas.addEventListener("keydown", event => {
 });
 
 function loadState(next: typeof state): void {
+  // An import can finish while a confirmation for the previous valley is open.
+  if (dialog.open) {
+    confirmed = undefined;
+    dialog.close();
+  }
   state = next;
   selected = state.valley.start;
   seed.value = String(state.seed);

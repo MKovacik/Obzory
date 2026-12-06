@@ -89,7 +89,7 @@
           <div class="map-actions">
             <button type="button" id="build" aria-controls="build-panel" aria-expanded="false">Build</button>
             <button type="button" id="inspect" aria-controls="tile-panel" aria-expanded="false">Tile</button>
-            <button type="button" id="open-report" aria-haspopup="dialog" hidden>Report</button>
+            <button type="button" id="open-report" aria-haspopup="dialog" hidden>Report <span id="pending-events" class="report-count" aria-hidden="true" hidden></span></button>
           </div>
           <button type="button" id="end-season" class="primary">End season</button>
         </div>
@@ -106,6 +106,7 @@
             <div><dt>Occupied houses</dt><dd class="city-value" id="city-occupancy"></dd><dd id="city-housing"></dd></div>
             <div><dt>Work points left</dt><dd class="city-value" id="city-work"></dd><dd id="city-next-work"></dd></div>
           </dl>
+          <p id="city-goal" class="objective"></p>
           <section aria-labelledby="city-stock-title">
             <h3 id="city-stock-title">In storage</h3>
             <dl class="city-stock" id="city-stock"></dl>
@@ -168,10 +169,12 @@
         </div>
       </dialog>
 
-      <dialog id="confirm" aria-labelledby="confirm-title">
+      <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-detail confirm-forecast confirm-events">
         <form method="dialog" class="dialog-shell">
           <h2 id="confirm-title"></h2>
           <p id="confirm-detail"></p>
+          <p id="confirm-forecast" class="confirm-forecast" hidden></p>
+          <p id="confirm-events" class="confirm-forecast warning" hidden></p>
           <div class="dialog-actions">
             <button value="cancel" autofocus>Cancel</button>
             <button id="confirm-action" value="confirm" class="primary">Confirm</button>

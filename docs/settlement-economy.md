@@ -21,7 +21,7 @@ All buildings occupy an empty meadow hex. The road and other buildings occupy th
 | House | 2 | 3 | 0 | 0 | Makes room for one household. |
 | Field | 2 | 0 | 0 | 0 | Sown each spring, including when built in spring. Yields 8 food at the end of autumn, or 10 beside a river. A riverside field also makes flood events possible. |
 | Logging site | 2 | 2 | 0 | 0 | Build beside a forest. Gathering costs one work point and normally yields 3 wood. Forests within two hexes of one or more logging sites yield 4. |
-| Granary | 3 | 4 | 0 | 0 | One granary prevents the settlement's loss of 1 food after any positive harvest. |
+| Granary | 3 | 4 | 0 | 0 | One granary prevents harvest spoilage. Without it, lose 1 food per started block of 8 harvested food, up to 3 per autumn. Food acquired by trade is unaffected. |
 | Well | 2 | 2 | 0 | 0 | One well reduces a summer drought's food loss from 3 to 1. |
 | Quarry | 2 | 2 | 0 | 0 | Village. Build beside a hill or mountain. Each quarry produces 2 stone at the end of spring, summer, and autumn. |
 | Watermill | 3 | 3 | 2 | 0 | Village with a quarry. Build beside both a river and an existing field. Each sown field adjacent to a watermill gains 2 food at the autumn harvest, once per field. |
@@ -55,3 +55,5 @@ An opening of six points supports up to three small building actions or fewer bu
 5. Show what entered and left storage, the opening and closing quantities, and the signed change for each resource. Event responses and other actions performed after the report use the current balance displayed in the settlement overview.
 
 The settlement overview lists current supplies, remaining work, households and housing, and what each building is doing. The season report records the transition. Older saved reports can be read as originally recorded. Existing saves preserve their current season and remaining work points. Unrecorded stone and tools start at zero and the new work budget applies at the next season reset.
+
+Before a transition, the confirmation shows the projected food and wood left after the action, production, meals, and heating. Autumn also shows the reserve needed for winter. Incoming random events are resolved on confirmation. The Report button keeps the number of pending responses visible until the player takes them or advances.

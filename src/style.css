@@ -178,6 +178,17 @@ button.primary:hover:not(:disabled) { background: #ffe0aa; }
 
 .commands { justify-content: space-between; }
 .map-actions { min-width: 0; }
+.report-count {
+  display: inline-block;
+  min-width: 1.15rem;
+  padding-inline: .2rem;
+  background: var(--amber);
+  color: #242214;
+  border-radius: .2rem;
+  text-align: center;
+  font-size: .73rem;
+  font-weight: 700;
+}
 .dialog-actions { justify-content: flex-end; }
 
 .map-tools {
@@ -326,6 +337,8 @@ dialog {
 dialog::backdrop { background: #16282299; }
 .dialog-shell { padding: clamp(.8rem, 3vw, 1.5rem); }
 .dialog-shell > p, #season-report p { margin-block: .6rem; }
+.confirm-forecast { border-inline-start: 2px solid var(--gain); padding-inline-start: .65rem; }
+.confirm-forecast.warning { color: var(--loss); border-color: var(--loss); }
 #report-dialog { width: min(46rem, calc(100vw - 1.5rem)); }
 #city-dialog { width: min(49rem, calc(100vw - 1.5rem)); }
 .stock-report h3, #city-dialog h3 {

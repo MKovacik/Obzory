@@ -1,7 +1,8 @@
 import {
-  BUILDINGS, RESOURCE_KEYS, SEASONS, VILLAGE_GOAL, WORKER_BUILDINGS, buildingBenefit, buildingLevel,
-  buildingStatus, completedWinters, createInitialGameState, forecastSeason, housingCapacity, isBridgeLanding, isStaffed,
-  performAction, previewAction, requiresBridge, settlementStage, suppliedWinters, upgradeChecks, upgradeSpec, workBudget,
+  BUILDINGS, MAX_FOREST_TIMBER, RESOURCE_KEYS, SEASONS, VILLAGE_GOAL, WORKER_BUILDINGS, buildingBenefit, buildingLevel,
+  buildingStatus, completedWinters, createInitialGameState, forestTimber, forecastSeason, housingCapacity, isBridgeLanding, isStaffed,
+  loggingMode, performAction, previewAction, requiresBridge, settlementStage, suppliedWinters, timberAtYard, timberCapacity,
+  timberYardCapacity, upgradeChecks, upgradeSpec, usesForestry, workBudget,
   workerCapacity, workersAssigned,
   type Action, type ActionPreview, type Building, type BuildingType, type GameMode, type GameState,
   type Resource, type SeasonReport, type Stock,
@@ -48,6 +49,8 @@ const modeNames: Record<GameMode, string> = {
 const resourceNames: Record<Resource, string> = {
   food: "Food",
   wood: "Wood",
+  logs: "Logs",
+  planks: "Planks",
   stone: "Stone",
   tools: "Tools",
   blocks: "Dressed stone",
@@ -56,6 +59,8 @@ const resourceDetails: Record<string, string> = {
   "work-points": "Build, gather wood, and respond to events using work points. The budget starts at 6, or 5 in winter. The second and third households, the Town Hall, and its upgrade each add 1 point at the next reset. Spending the last point ends the season.",
   food: "Households eat 1 food per season and 2 in winter. Fields sown in spring produce food at the end of autumn.",
   wood: "Use wood for construction and winter heating. Each household needs 2 wood in winter. Select a forest to gather more.",
+  logs: "Gather logs from a reachable forest or staff a logging site. Timber yards store logs for winter heating and sawmills.",
+  planks: "Staff a sawmill to turn delivered logs into planks. Use planks for construction and toolmaking. Flexible wood from events or older saves can also cover those costs.",
   stone: "Quarries produce stone outside winter. Use it for buildings and toolmaking.",
   tools: "Workshops make tools from wood and stone outside winter. Use tools for the market, Town Hall II, and dressing stone. An established market can trade tools for food.",
   blocks: "Masonry dresses stone using tools after emergency market trades. Keep dressed stone for future civic projects.",
@@ -64,6 +69,8 @@ const resourceDetails: Record<string, string> = {
 const stockUses: Record<Resource, string> = {
   food: "Harvests and trade feed households.",
   wood: "From forests for building, toolmaking, and winter heat.",
+  logs: "At timber yards for winter heating and sawmills.",
+  planks: "From sawmills for building and toolmaking.",
   stone: "From quarries for construction, tools, and masonry.",
   tools: "From workshops for trade, Town Hall II, and masonry.",
   blocks: "From masonry for future civic projects.",
@@ -82,6 +89,24 @@ interface StaffingChange {
   tile: number;
   assigned: boolean;
   previousClosing: Stock;
+}
+
+type SeasonForecast = ReturnType<typeof forecastSeason>;
+
+function resourceName(resource: Resource): string {
+  return resource === "wood" && usesForestry(state) ? "Flexible wood" : resourceNames[resource];
+}
+
+function visibleResources(ledger?: NonNullable<SeasonReport["stock"]>): Resource[] {
+  return RESOURCE_KEYS.filter(resource => {
+    if (!usesForestry(state)) return resource !== "logs" && resource !== "planks";
+    return resource !== "wood" || (ledger ? Object.values(ledger).some(stock => stock.wood !== 0) : state.wood > 0);
+  });
+}
+
+function resourceUnit(resource: Resource, amount: number): string {
+  return Math.abs(amount) === 1 && (resource === "logs" || resource === "planks" || resource === "tools")
+    ? resource.slice(0, -1) : resourceName(resource).toLowerCase();
 }
 
 try {
@@ -116,17 +141,22 @@ function showSeasonForecast(next?: GameState): void {
   forecast.textContent = "";
   if (!next || !report || !stock) return;
 
-  const food = stock.opening.food + stock.production.food - stock.consumption.food;
-  const wood = stock.opening.wood + stock.production.wood - stock.consumption.wood;
+  const beforeEvents = (resource: Resource) => stock.opening[resource] + (stock.production[resource] - stock.consumption[resource]);
+  const forestry = usesForestry(state);
+  const food = beforeEvents("food");
+  const wood = beforeEvents("wood");
+  const logs = beforeEvents("logs");
   const shortages = [report.foodNeeded - report.foodUsed, report.woodNeeded - report.woodUsed];
-  const missing = shortages.flatMap((amount, index) => amount ? [`${amount} ${index === 0 ? "food" : "wood"}`] : []);
-  let detail = `Before new events, ${food} food and ${wood} wood would remain.`;
+  const missing = shortages.flatMap((amount, index) => amount ? [`${amount} ${index === 0 ? "food" : forestry ? "fuel" : "wood"}`] : []);
+  const supplies = forestry ? `${food} food, ${logs} ${resourceUnit("logs", logs)} and ${beforeEvents("planks")} planks` : `${food} food and ${wood} wood`;
+  let detail = `Before new events, ${supplies} would remain.`;
+  if (forestry && wood > 0) detail += ` Flexible wood remaining: ${wood}.`;
   let warning = missing.length > 0;
   if (missing.length) detail += ` This season is short by ${missing.join(" and ")}.`;
   else if (report.season === "autumn") {
     const needed = next.households * 2;
-    detail += ` Winter needs ${needed} food and ${needed} wood for ${next.households} ${next.households === 1 ? "household" : "households"}.`;
-    warning = food < needed || wood < needed;
+    detail += ` Winter needs ${needed} food and ${needed} ${forestry ? "fuel" : "wood"} for ${next.households} ${next.households === 1 ? "household" : "households"}.`;
+    warning = food < needed || wood + (forestry ? logs : 0) < needed;
   }
   forecast.classList.toggle("warning", warning);
   forecast.textContent = detail;
@@ -170,9 +200,14 @@ function openReport(construction = ""): void {
   element("report-title").focus();
 }
 
-function costLabel(cost: Pick<ActionPreview, "work" | "wood" | "stone" | "tools">): string {
+function costLabel(cost: Pick<ActionPreview, "work" | "wood" | "stone" | "tools" | "flexibleWood">): string {
   const amounts = [`${cost.work} work ${cost.work === 1 ? "point" : "points"}`];
-  if (cost.wood) amounts.push(`${cost.wood} wood`);
+  if (cost.wood && usesForestry(state)) {
+    const flexible = cost.flexibleWood && cost.flexibleWood <= state.wood ? cost.flexibleWood : 0;
+    const planks = cost.wood - flexible;
+    if (planks) amounts.push(`${planks} ${resourceUnit("planks", planks)}`);
+    if (flexible) amounts.push(`${flexible} flexible wood`);
+  } else if (cost.wood) amounts.push(`${cost.wood} wood`);
   if (cost.stone) amounts.push(`${cost.stone} stone`);
   if (cost.tools) amounts.push(`${cost.tools} ${cost.tools === 1 ? "tool" : "tools"}`);
   return amounts.join(" + ");
@@ -221,6 +256,9 @@ function submit(action: Action): void {
       cityDialog.querySelector<HTMLButtonElement>(`[data-worker-map="${action.tile}"]`)?.focus();
     } else if (action.type === "upgrade") {
       element("tile-title").focus({ preventScroll: true });
+    } else if (action.type === "set-logging") {
+      const location = cityDialog.open ? cityDialog : element("tile-panel");
+      location.querySelector<HTMLButtonElement>(`[data-logging-site="${action.tile}"][data-logging-mode="${action.mode}"]`)?.focus({ preventScroll: true });
     }
     if (transition) openReport(construction);
     else if (action.type === "respond") element("report-title").focus({ preventScroll: true });
@@ -272,8 +310,7 @@ function thumbnail(src: string | undefined, className: string): HTMLImageElement
 function stockAmounts(stock: Partial<Stock>, showSign = false): string[] {
   return RESOURCE_KEYS.flatMap(resource => {
     const amount = stock[resource] ?? 0;
-    const name = resource === "tools" && Math.abs(amount) === 1 ? "tool" : resourceNames[resource].toLowerCase();
-    return amount ? [`${showSign ? signed(amount) : amount} ${name}`] : [];
+    return amount ? [`${showSign ? signed(amount) : amount} ${resourceUnit(resource, amount)}`] : [];
   });
 }
 
@@ -402,14 +439,14 @@ function drawCityForecast(forecast: ReturnType<typeof forecastSeason> | undefine
   element("city-forecast").hidden = !forecast;
   if (!forecast) return;
   element("city-forecast-period").textContent = `${capitalize(state.season)} · Year ${state.year}, before incoming events`;
-  const rows = RESOURCE_KEYS.map(resource => {
+  const rows = visibleResources().map(resource => {
     const row = document.createElement("tr");
     row.dataset.forecastResource = resource;
     const name = document.createElement("th");
     name.scope = "row";
     const image = thumbnail(view?.thumbnails.icons.get(resource), "ledger-icon");
     if (image) name.append(image);
-    name.append(resourceNames[resource]);
+    name.append(resourceName(resource));
     row.append(name);
     const made = row.insertCell();
     made.dataset.forecastValue = "made";
@@ -424,6 +461,15 @@ function drawCityForecast(forecast: ReturnType<typeof forecastSeason> | undefine
     return row;
   });
   element("city-forecast-values").replaceChildren(...rows);
+  const timber = element("city-timber-forecast");
+  timber.hidden = !usesForestry(state);
+  if (!timber.hidden) {
+    const logs = forecast.timber.fuelReserved;
+    const planks = forecast.production.planks;
+    const heat = state.season === "winter" ? `Winter heating uses ${forecast.woodUsed} of ${forecast.woodNeeded} fuel needed.`
+      : state.season === "autumn" ? `${logs} ${resourceUnit("logs", logs)} set aside toward ${forecast.timber.fuelNeeded} fuel for winter.` : "";
+    timber.textContent = [heat, `${planks} ${resourceUnit("planks", planks)} made this season.`].filter(Boolean).join(" ");
+  }
 }
 
 function upgradeChecklist(tile: number): HTMLLIElement[] {
@@ -450,7 +496,7 @@ function upgradeDetails(tile: number, entry: "city" | "tile"): HTMLElement | und
   checks.className = "upgrade-checks";
   checks.setAttribute("aria-label", `${spec.name} requirements`);
   checks.append(...upgradeChecklist(tile));
-  const cost = paragraph(costLabel(spec));
+  const cost = paragraph(costLabel(preview));
   cost.className = "upgrade-cost";
   cost.id = `${entry}-upgrade-cost-${tile}`;
   const button = document.createElement("button");
@@ -487,6 +533,50 @@ function drawCityGrowth(townHall: number | undefined): void {
   element("city-show-town-hall").dataset.townHall = String(townHall);
 }
 
+function loggingControls(tile: number, entry: "city" | "tile"): HTMLElement | undefined {
+  if (!usesForestry(state) || state.outcome || state.buildings[tile]?.type !== "logging") return;
+  const group = document.createElement("fieldset");
+  group.className = "logging-plan";
+  const label = document.createElement("legend");
+  label.textContent = "Logging assignment";
+  group.append(label);
+  const selectedMode = loggingMode(state, tile);
+  for (const mode of ["harvest", "replant"] as const) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = capitalize(mode);
+    button.dataset.loggingSite = String(tile);
+    button.dataset.loggingMode = mode;
+    button.dataset.loggingEntry = entry;
+    button.setAttribute("aria-pressed", String(mode === selectedMode));
+    button.addEventListener("click", () => submit({ type: "set-logging", tile, mode }));
+    group.append(button);
+  }
+  return group;
+}
+
+function hexName(tile: number): string {
+  const { q, r } = state.valley.tiles[tile];
+  return `hex ${q}, ${r}`;
+}
+
+function timberSiteDetail(tile: number, forecast: SeasonForecast | undefined): string {
+  if (!usesForestry(state)) return "";
+  const capacity = timberYardCapacity(state, tile);
+  if (capacity) {
+    const yard = tile === state.valley.start ? "Home timber yard" : "Yard storage";
+    return `${yard} holds ${timberAtYard(state, tile)} of ${capacity} logs.`;
+  }
+  const job = forecast?.timber?.jobs[tile];
+  if (!job) return "";
+  const forest = job.forest === undefined ? "" : `forest ${hexName(job.forest)}`;
+  const yard = job.yard === undefined ? "" : job.yard === state.valley.start ? "the home timber yard" : `the timber yard at ${hexName(job.yard)}`;
+  if (job.kind === "replant" && forest) return `Replants ${forest}.`;
+  if (job.kind === "harvest" && forest && yard) return `Moves logs from ${forest} to ${yard}.`;
+  if (job.kind === "saw" && yard) return `Uses logs stored at ${yard}.`;
+  return "";
+}
+
 function drawCity(change?: StaffingChange): void {
   const workerSelector = change ? `button[data-worker-tile="${change.tile}"]` : "";
   const previousTop = change ? cityDialog.querySelector(workerSelector)?.getBoundingClientRect().top : undefined;
@@ -520,17 +610,18 @@ function drawCity(change?: StaffingChange): void {
   const townHall = buildings.find(([, building]) => building.type === "townHall");
   drawCityGrowth(townHall ? Number(townHall[0]) : undefined);
 
-  const stock = RESOURCE_KEYS.map(resource => {
+  const stock = visibleResources().map(resource => {
     const item = document.createElement("div");
+    item.dataset.stockResource = resource;
     const label = document.createElement("dt");
     const image = thumbnail(view?.thumbnails.icons.get(resource), "ledger-icon");
     if (image) label.append(image);
-    label.append(resourceNames[resource]);
+    label.append(resourceName(resource));
     const quantity = document.createElement("dd");
     quantity.className = "city-value";
-    quantity.textContent = String(state[resource]);
+    quantity.textContent = resource === "logs" ? `${state.logs} / ${timberCapacity(state)}` : String(state[resource]);
     const use = document.createElement("dd");
-    use.textContent = stockUses[resource];
+    use.textContent = resource === "wood" && usesForestry(state) ? "Can cover plank costs or winter heating." : stockUses[resource];
     item.append(label, quantity, use);
     return item;
   });
@@ -555,12 +646,19 @@ function drawCity(change?: StaffingChange): void {
     const needsWorker = WORKER_BUILDINGS.has(building.type);
     const staffed = needsWorker && isStaffed(state, id);
     const benefit = buildingBenefit(state, building.type, id, building);
-    const status = needsWorker && (!staffed || state.outcome) ? "" : buildingStatus(state, id, forecast);
+    const status = (needsWorker && (!staffed || state.outcome)) || building.type === "timberYard" ? "" : buildingStatus(state, id, forecast);
     details.append(paragraph(benefit));
     if (status && status !== benefit) {
       const current = paragraph(status);
       current.className = "city-building-status";
       details.append(current);
+    }
+    const timber = timberSiteDetail(id, forecast);
+    if (timber) {
+      const source = paragraph(timber);
+      source.className = "city-building-timber";
+      source.dataset.timberSite = String(id);
+      details.append(source);
     }
     if (needsWorker) {
       const assignment = paragraph(staffed ? "1 worker assigned" : "No worker assigned");
@@ -580,6 +678,8 @@ function drawCity(change?: StaffingChange): void {
     }
     const upgrade = upgradeDetails(id, "city");
     if (upgrade) details.append(upgrade);
+    const logging = loggingControls(id, "city");
+    if (logging) details.append(logging);
     const controls = document.createElement("div");
     controls.className = "city-building-controls";
     if (needsWorker && !state.outcome) {
@@ -664,7 +764,7 @@ function drawStockReport(stock: NonNullable<SeasonReport["stock"]>): HTMLElement
     header.append(cell);
   }
   const body = table.createTBody();
-  for (const resource of RESOURCE_KEYS) {
+  for (const resource of visibleResources(stock)) {
     const eventGains = resource === "food" || resource === "wood"
       ? state.events.reduce((sum, event) => sum + Math.max(0, event[resource]), 0) : 0;
     const added = stock.production[resource] + eventGains;
@@ -672,7 +772,7 @@ function drawStockReport(stock: NonNullable<SeasonReport["stock"]>): HTMLElement
     const label = document.createElement("dt");
     const image = thumbnail(view?.thumbnails.icons.get(resource), "ledger-icon");
     if (image) label.append(image);
-    label.append(resourceNames[resource]);
+    label.append(resourceName(resource));
     const value = document.createElement("dd");
     value.textContent = signed(added);
     if (added > 0) value.classList.add("gain");
@@ -683,7 +783,7 @@ function drawStockReport(stock: NonNullable<SeasonReport["stock"]>): HTMLElement
     row.dataset.reportResource = resource;
     const name = document.createElement("th");
     name.scope = "row";
-    name.textContent = resourceNames[resource];
+    name.textContent = resourceName(resource);
     row.append(name);
     const before = stock.opening[resource];
     const after = stock.closing[resource];
@@ -718,11 +818,12 @@ function drawReport(): void {
   element("report-title").textContent = `${capitalize(report.season)} · Year ${report.year} summary`;
   const summary = document.createElement("dl");
   summary.className = "report-summary";
+  const fuel = usesForestry(state) ? "fuel" : "wood";
   const metrics = [
     ["Harvest", `${report.harvest} food gathered`],
     ["Storage", `${report.storageLoss} food lost after harvest`],
     ["Meals", `${report.foodUsed} of ${report.foodNeeded} food needed`],
-    ["Heating", report.woodNeeded ? `${report.woodUsed} of ${report.woodNeeded} wood needed` : "No wood needed this season"],
+    ["Heating", report.woodNeeded ? `${report.woodUsed} of ${report.woodNeeded} ${fuel} needed` : `No ${fuel} needed this season`],
     ["New households", String(report.arrivals)],
   ];
   for (const [label, value] of metrics) {
@@ -746,7 +847,7 @@ function drawReport(): void {
     for (const event of state.events) {
       const card = EVENTS.find(item => item.id === event.id)!;
       if (card.favorable !== favorable) continue;
-      const changes = [event.food && `${event.food > 0 ? "+" : ""}${event.food} food`, event.wood && `${event.wood > 0 ? "+" : ""}${event.wood} wood`].filter(Boolean);
+      const changes = [event.food && `${event.food > 0 ? "+" : ""}${event.food} food`, event.wood && `${event.wood > 0 ? "+" : ""}${event.wood} ${resourceUnit("wood", event.wood)}`].filter(Boolean);
       list.append(paragraph(`${card.name} · ${changes.join(", ") || "No change to supplies"}${event.responded ? " · Responded" : ""}`));
       if (event.pending) list.append(gameActionRow(card.response!.label, { type: "respond", id: event.id }));
     }
@@ -770,6 +871,9 @@ function drawOutcome(): void {
 function drawTile(): void {
   const tile = state.valley.tiles[selected];
   const building = state.buildings[selected];
+  const forestry = usesForestry(state);
+  const forecast = forestry && (tile.terrain === "forest" || building?.type === "logging" || building?.type === "sawmill")
+    ? forecastSeason(state) : undefined;
   const terrain = capitalize(tile.terrain);
   element("tile-title").textContent = building ? buildingName(building) : terrain;
   const riverside = borders(state.valley.tiles, selected, "river");
@@ -781,7 +885,7 @@ function drawTile(): void {
   confirmation.textContent = confirmation.hidden ? "" : lastConstruction?.message ?? "";
   const effects = {
     meadow: riverside ? "An open site for construction. Fields beside a river produce more food and expose supplies to flood events." : "An open site for construction.",
-    forest: "Gather wood here for construction and winter fuel.",
+    forest: forestry ? "Gather logs here for winter heating and sawmills." : "Gather wood here for construction and winter fuel.",
     river: "Build a bridge here to connect the two banks wherever the river has suitable landings.",
     lake: "A lake. Build on a nearby open meadow.",
     hill: "A hillside. Build on a nearby open meadow.",
@@ -790,23 +894,38 @@ function drawTile(): void {
   const benefit = building ? buildingBenefit(state, building.type, selected, building)
     : bridgeLanding ? "Keep this bridge landing clear for crossing." : effects[tile.terrain];
   element("tile-effect").textContent = benefit;
-  const operating = building ? buildingStatus(state, selected) : "";
+  let detail = timberSiteDetail(selected, forecast);
+  if (forestry && tile.terrain === "forest") {
+    const growth = forecast?.timber?.growth[selected];
+    const regrowth = growth ? growth.natural + growth.replanted : 0;
+    const stand = forestTimber(state, selected);
+    const change = regrowth ? `Expected regrowth +${regrowth}${growth?.replanted ? ` (${growth.replanted} from replanting)` : ""}.` : "No regrowth forecast this season.";
+    detail = `${stand} of ${MAX_FOREST_TIMBER} standing timber. ${change}`;
+  }
+  const timber = element("tile-timber");
+  timber.textContent = detail;
+  timber.hidden = !detail;
+  const operating = building ? buildingStatus(state, selected, forecast) : "";
   const current = element("tile-building-status");
   current.textContent = operating;
-  current.hidden = !operating || operating === benefit;
+  current.hidden = !operating || operating === benefit || building?.type === "timberYard";
   const actions = element("actions");
   actions.replaceChildren();
+  const logging = loggingControls(selected, "tile");
   const upgrade = upgradeDetails(selected, "tile");
-  if (upgrade) {
+  if (logging) {
+    actions.append(logging);
+  } else if (upgrade) {
     actions.append(upgrade);
   } else if (tile.terrain === "forest") {
-    actions.append(gameActionRow("Gather wood", { type: "gather", tile: selected }));
+    actions.append(gameActionRow(forestry ? "Gather logs" : "Gather wood", { type: "gather", tile: selected }));
   } else if (!building && tile.terrain === "river" && !state.outcome) {
     actions.append(gameActionRow("Build bridge", { type: "build", tile: selected, building: "bridge" }));
   } else if (blockedBank && !state.outcome) {
     element("tile-effect").textContent = "Build a bridge to reach the east bank.";
     const { ids, reason } = buildingLocations(state, "bridge");
-    actions.append(actionRow("Find a bridge site", costLabel(BUILDINGS.bridge),
+    const preview = previewAction(state, { type: "build", tile: ids[0] ?? selected, building: "bridge" });
+    actions.append(actionRow("Find a bridge site", costLabel(preview),
       "Highlights river hexes with a landing on each bank.", () => beginPlacement("bridge", ids), reason));
   } else if (buildable(tile) && !building && !bridgeLanding && !state.outcome) {
     const button = document.createElement("button");
@@ -835,7 +954,8 @@ function nearestSite(ids: readonly number[]): number | null {
 }
 
 function beginPlacement(building: BuildingType, ids: number[]): void {
-  const focusNearest = building === "quarry" || building === "watermill" || building === "bridge";
+  const focusNearest = building === "quarry" || building === "watermill" || building === "bridge"
+    || building === "logging" || building === "sawmill" || building === "timberYard";
   const focused = ids.includes(selected) ? selected : focusNearest ? nearestSite(ids) : null;
   if (focused !== null) selected = focused;
   placement = { building, eligible: ids, focused, hovered: null };
@@ -851,11 +971,13 @@ function drawCatalogue(): void {
   const catalogue = element("build-catalogue");
   catalogue.replaceChildren();
   for (const building of Object.keys(BUILDINGS) as BuildingType[]) {
+    if (!usesForestry(state) && (building === "timberYard" || building === "sawmill")) continue;
     const spec = BUILDINGS[building];
     const { ids, reason } = buildingLocations(state, building, tile);
     const card = document.createElement("button");
     card.type = "button";
     card.className = "build-card";
+    card.dataset.buildingType = building;
     card.disabled = Boolean(reason);
     const artwork = document.createElement("span");
     artwork.className = "build-art";
@@ -871,7 +993,8 @@ function drawCatalogue(): void {
     name.textContent = spec.name;
     const cost = document.createElement("span");
     cost.className = "build-cost";
-    cost.textContent = costLabel(spec);
+    const preview = previewAction(state, { type: "build", tile: tile ?? ids[0] ?? state.valley.start, building });
+    cost.textContent = costLabel(preview);
     const benefit = document.createElement("span");
     benefit.className = "build-benefit";
     benefit.textContent = buildingBenefit(state, building, tile);
@@ -925,7 +1048,9 @@ function drawPanels(): void {
   if (placement) {
     const spec = BUILDINGS[placement.building];
     const advance = spec.work === state.workPoints ? " · ends season" : "";
-    element("placement-name").textContent = `${spec.name} · ${costLabel(spec)}${advance}`;
+    const tile = placementTarget() ?? placement.eligible[0];
+    const preview = previewAction(state, { type: "build", tile, building: placement.building });
+    element("placement-name").textContent = `${spec.name} · ${costLabel(preview)}${advance}`;
     element("placement-hint").textContent = describePlacement();
     const image = element<HTMLImageElement>("placement-image");
     const thumbnail = view?.thumbnails.cards.get(placement.building);
@@ -976,9 +1101,13 @@ function cancelPlacement(): void {
 function nextObjective(): string {
   if (state.outcome) return state.outcome === "success" ? "Your settlement supplied both winters." : "The two-winter scenario is complete. Open Report to see the result.";
   const buildings = Object.values(state.buildings);
+  const forestry = usesForestry(state);
   const winterNeed = state.households * 2;
-  if (state.season === "winter" && state.wood < winterNeed) {
-    return `Gather ${winterNeed - state.wood} more wood for winter heat.`;
+  const fuel = state.wood + (forestry ? state.logs : 0);
+  if (state.season === "winter" && fuel < winterNeed) {
+    const planned = forestry ? forecastSeason(state).woodUsed : fuel;
+    const missing = winterNeed - planned;
+    if (missing > 0) return `Gather ${missing} more ${resourceUnit(forestry ? "logs" : "wood", missing)} for winter heat.`;
   }
   if (state.season === "winter" && state.food < winterNeed) {
     return `Winter meals need ${winterNeed} food. Check trade and event responses.`;
@@ -989,10 +1118,15 @@ function nextObjective(): string {
   if (housingCapacity(state) < VILLAGE_GOAL.households) {
     return "Build a second house to make room for another household.";
   }
-  if (state.season === "autumn" && state.wood < winterNeed) {
-    return `Gather ${winterNeed - state.wood} more wood before winter.`;
+  if (state.season === "autumn") {
+    const forecast = forestry ? forecastSeason(state) : undefined;
+    const planned = forecast ? forecast.closing.logs + forecast.closing.wood : fuel;
+    const missing = (forecast?.timber.fuelNeeded ?? winterNeed) - planned;
+    if (missing > 0) return `Gather ${missing} more ${resourceUnit(forestry ? "logs" : "wood", missing)} before winter.`;
   }
+  if (forestry && !buildings.some(building => building.type === "logging")) return "Build a Logging site beside a forest to collect logs each season.";
   if (state.households === 1) return "Keep at least 5 food after meals for a new household to arrive outside winter.";
+  if (forestry && !buildings.some(building => building.type === "sawmill")) return "Build a Sawmill near a timber yard to turn logs into construction planks.";
   if (!buildings.some(building => building.type === "quarry")) return "Build a quarry beside a hill or mountain to start producing stone.";
   const stage = settlementStage(state);
   if (stage === "Township") return "Open City to see what your Town Hall needs to reach the next tier.";
@@ -1007,6 +1141,11 @@ function update(staffingChange?: StaffingChange): void {
   element("season").textContent = `${capitalize(state.season)} · Year ${state.year}`;
   element("work-points").textContent = String(state.workPoints);
   for (const resource of RESOURCE_KEYS) element(resource).textContent = String(state[resource]);
+  const forestry = usesForestry(state);
+  element("game-status").classList.toggle("forestry-status", forestry);
+  for (const resource of ["wood", "logs", "planks"] as const) {
+    element(resource).closest("button")!.hidden = (resource === "wood") === forestry;
+  }
   element("households").textContent = String(state.households);
   element("current-game-mode").textContent = modeNames[state.mode];
   drawPanels();
@@ -1065,7 +1204,9 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-resourc
   button.addEventListener("click", () => {
     const resource = button.dataset.resource!;
     element("resource-title").textContent = resource === "blocks" ? resourceNames.blocks : button.querySelector("span")!.textContent;
-    element("resource-detail").textContent = resourceDetails[resource];
+    const reserve = resource === "logs" ? ` ${state.logs} of ${timberCapacity(state)} log spaces are filled.`
+      : resource === "planks" && state.wood ? ` You also have ${state.wood} flexible wood.` : "";
+    element("resource-detail").textContent = resourceDetails[resource] + reserve;
     resourceDialog.showModal();
   });
 }

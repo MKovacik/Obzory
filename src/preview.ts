@@ -7,22 +7,25 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import atlas from "./assets/kaykit/hexagons_medieval.png?inline";
 import { loadActivityModels } from "./activity-models.ts";
-import { RESOURCE_KEYS, type Building, type BuildingType, type GameState } from "./game.ts";
+import {
+  MAX_FOREST_TIMBER, forestTimber, timberAtYard, usesForestry,
+  type Building, type BuildingType, type GameState,
+} from "./game.ts";
 import { MAP_SIZE, worldPosition, type Tile } from "./map.ts";
 import { createMapActivity } from "./map-activity.ts";
 import { loadMapNature } from "./map-nature.ts";
 
 const files = import.meta.glob<string>("./assets/kaykit/*.gltf", { query: "?raw", import: "default", eager: true });
 const buildings: Record<BuildingType, string> = {
-  house: "building_home_A_red", field: "building_grain", logging: "building_lumbermill_red",
+  house: "building_home_A_red", field: "building_grain", logging: "logging_camp",
   granary: "building_home_B_yellow", well: "building_well_red",
   quarry: "building_mine_yellow", watermill: "building_watermill_blue", workshop: "building_blacksmith_red",
   market: "building_market_green", townHall: "building_tavern_blue", masonry: "building_blacksmith_yellow",
-  bridge: "building_bridge_A",
+  bridge: "building_bridge_A", timberYard: "timber_yard", sawmill: "building_lumbermill_red",
 };
 const upgradedBuildings = { "house-2": "building_home_B_red", "townHall-2": "building_castle_blue" };
 const resources = {
-  "work-points": "wheelbarrow", food: "sack", wood: "resource_lumber", stone: "resource_stone",
+  "work-points": "wheelbarrow", food: "sack", wood: "resource_lumber", logs: "resource_lumber", planks: "pallet", stone: "resource_stone",
   tools: "crate_A_big", blocks: "fence_stone_straight", households: buildings.house,
 };
 
@@ -33,6 +36,32 @@ function buildingModel(building: Building): string {
     if (building.type === "townHall") return upgradedBuildings["townHall-2"];
   }
   return buildings[building.type];
+}
+
+function timberBuildings(models: Map<string, Mesh>): void {
+  const tent = models.get("tent")!;
+  const pallet = models.get("pallet")!;
+  const cart = models.get("wheelbarrow")!;
+  const fence = models.get("fence_wood_straight")!;
+  const rail = fence.geometry.clone().translate(1, 0, 0).scale(1, .63, .96);
+  const camp = mergeGeometries([
+    tent.geometry.clone().scale(1.48, 1.48, 1.48).rotateY(-.22).translate(-.14, 0, -.09),
+    cart.geometry.clone().rotateY(.7).translate(.38, 0, .28),
+  ]);
+  const yard = mergeGeometries([
+    rail.clone().translate(-.59, 0, 0), rail.clone().translate(.59, 0, 0),
+    rail.rotateY(Math.PI / 2).translate(0, 0, -.53),
+    pallet.geometry.clone().scale(2.4, .45, 1.7).translate(0, 0, -.20),
+  ]);
+  if (!camp || !yard) throw new Error("Forestry buildings could not be assembled.");
+  models.set(buildings.logging, new Mesh(camp, tent.material));
+  models.set(buildings.timberYard, new Mesh(yard, fence.material));
+}
+
+function forestModel(state: GameState, tile: number): string {
+  const timber = usesForestry(state) ? forestTimber(state, tile) : MAX_FOREST_TIMBER;
+  const cover = timber === 0 ? "cut" : timber < MAX_FOREST_TIMBER ? "small" : "medium";
+  return `trees_${tile % 2 ? "A" : "B"}_${cover}`;
 }
 
 export interface PlacementPreview {
@@ -160,15 +189,18 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
     }
     models.set(name, mesh);
   }));
+  timberBuildings(models);
   const thumbnails = renderThumbnails(renderer, models);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
   const scene = new Scene();
   const terrain = new Group();
+  const woodland = new Group();
+  const yardStock = new Group();
   const river = new Mesh(new BufferGeometry(), new MeshStandardMaterial({ vertexColors: true, roughness: .88 }));
   const settlement = new Group();
   const [characters, nature] = await Promise.all([people, scenery]);
-  const activity = characters && createMapActivity(characters.create, models.get("wheelbarrow")!);
+  const activity = characters && createMapActivity(characters.create, models.get("wheelbarrow")!, models.get("resource_lumber")!);
   if (activity) scene.add(activity.group);
   if (nature) scene.add(nature.group);
   const ghost = new Group();
@@ -191,7 +223,7 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
   let previousCandidates: readonly number[] | undefined;
   const daylight = new DirectionalLight(0xffefd8, 2.4);
   daylight.position.set(-25, 45, 28);
-  scene.add(terrain, river, settlement, candidates, candidateFill, marker, activeOutline, ghost, daylight, new HemisphereLight(0xf1fffa, 0x596550, 1.9));
+  scene.add(terrain, woodland, river, settlement, yardStock, candidates, candidateFill, marker, activeOutline, ghost, daylight, new HemisphereLight(0xf1fffa, 0x596550, 1.9));
 
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 250);
   const focus = new Vector3();
@@ -200,6 +232,8 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
   const ray = new Raycaster();
   let zoom = 13;
   let previousState: GameState | undefined;
+  let woodlandAppearance = "";
+  let yardAppearance = "";
   let pickable: { mesh: InstancedMesh; ids: number[] }[] = [];
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let drawRequested = false;
@@ -275,7 +309,7 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
     group.clear();
   }
 
-  type Placement = { name: string; id: number; angle: number; selectable?: boolean };
+  type Placement = { name: string; id: number; angle: number; selectable?: boolean; offset?: [x: number, z: number]; scale?: number };
   function place(group: Group, placements: Placement[], state: GameState): void {
     const byModel = new Map<string, Placement[]>();
     for (const placement of placements) {
@@ -291,8 +325,10 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
       const matrix = new Matrix4();
       for (const [index, entry] of entries.entries()) {
         const [x, z] = worldPosition(state.valley.tiles[entry.id]);
-        transform.position.set(x, 0, z);
+        const [dx, dz] = entry.offset ?? [0, 0];
+        transform.position.set(x + dx, 0, z + dz);
         transform.rotation.y = entry.angle;
+        transform.scale.setScalar(entry.scale ?? 1);
         transform.updateMatrix();
         mesh.setMatrixAt(index, matrix.multiplyMatrices(transform.matrix, model.matrix));
       }
@@ -301,9 +337,38 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
     }
   }
 
+  function showForestry(state: GameState, newValley: boolean): void {
+    const forests = state.valley.tiles.flatMap<Placement>((tile, id) => tile.terrain === "forest"
+      ? [{ id, name: forestModel(state, id), angle: id % 6 * Math.PI / 3 }]
+      : []);
+    const forestAppearance = forests.map(({ id, name }) => `${id}:${name}`).join(",");
+    if (newValley || woodlandAppearance !== forestAppearance) {
+      clear(woodland);
+      place(woodland, forests, state);
+      woodlandAppearance = forestAppearance;
+    }
+
+    const home = state.valley.start;
+    const yards = usesForestry(state)
+      ? [home, ...Object.keys(state.buildings).map(Number).filter(id => state.buildings[id].type === "timberYard")]
+      : [];
+    const quantities = yards.map(id => [id, Math.min(3, Math.ceil(timberAtYard(state, id) / 4))] as const);
+    const appearance = quantities.join(";");
+    if (!newValley && yardAppearance === appearance) return;
+    yardAppearance = appearance;
+    clear(yardStock);
+    place(yardStock, quantities.flatMap(([id, count]) => {
+      const spots: [number, number][] = id === home
+        ? [[.66, -.36], [.68, .01], [.63, .41]]
+        : [[-.30, .21], [0, .21], [.30, .21]];
+      return spots.slice(0, count).map(offset => ({ id, name: "resource_lumber", offset, angle: Math.PI / 2, scale: id === home ? .47 : .74 }));
+    }), state);
+  }
+
   function show(state: GameState, selected: number, placement: PlacementPreview | null): void {
+    const newMap = previousState?.valley !== state.valley;
     const eligible = placement?.eligible;
-    if (previousCandidates !== eligible || previousState?.valley !== state.valley) {
+    if (previousCandidates !== eligible || newMap) {
       const matrix = new Matrix4();
       for (const [index, id] of (eligible ?? []).entries()) {
         const [x, z] = worldPosition(state.valley.tiles[id]);
@@ -315,7 +380,7 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
       candidateFill.instanceMatrix.needsUpdate = true;
       previousCandidates = eligible;
     }
-    if (previousState?.valley !== state.valley) {
+    if (newMap) {
       pickable = [];
       clear(terrain);
       river.geometry.dispose();
@@ -323,15 +388,12 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
       const placements: Placement[] = [];
       for (const [id, tile] of state.valley.tiles.entries()) {
         placements.push({ name: tile.terrain === "lake" ? "hex_water" : "hex_grass", angle: 0, id, selectable: true });
-        const feature = {
-          forest: id % 2 ? "trees_A_medium" : "trees_B_medium",
-          hill: "hills_A",
-          mountain: "mountain_A_grass",
-        }[tile.terrain as "forest" | "hill" | "mountain"];
+        const feature = tile.terrain === "hill" ? "hills_A" : tile.terrain === "mountain" ? "mountain_A_grass" : null;
         if (feature) placements.push({ name: feature, angle: id % 6 * Math.PI / 3, id });
       }
       place(terrain, placements, state);
     }
+    if (previousState !== state) showForestry(state, newMap);
     if (previousState?.buildings !== state.buildings) {
       clear(settlement);
       place(settlement, Object.entries(state.buildings).map(([id, building]) => ({
@@ -340,12 +402,7 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
     }
     if (previousState?.valley !== state.valley || previousState.buildings !== state.buildings) nature?.show(state);
 
-    if (previousState?.valley !== state.valley || previousState.buildings !== state.buildings
-      || previousState.season !== state.season || previousState.households !== state.households
-      || previousState.assignments !== state.assignments || previousState.outcome !== state.outcome
-      || RESOURCE_KEYS.some(resource => previousState?.[resource] !== state[resource])) {
-      activity?.show(state);
-    }
+    if (previousState !== state) activity?.show(state);
 
     if (previousState?.season !== state.season) {
       daylight.color.set({ spring: 0xfff0de, summer: 0xffe1b5, autumn: 0xffc48f, winter: 0xe7eeff }[state.season]);
@@ -378,7 +435,6 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
       activeOutline.position.set(x, 0.05, z);
       ghost.visible = activeOutline.visible = true;
     }
-    const newMap = previousState?.valley !== state.valley;
     previousState = state;
     if (newMap) center();
     requestRender();

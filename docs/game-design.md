@@ -14,9 +14,9 @@ Spending the last point advances the season. The player can see in advance when 
 
 Historical mode tracks food, wood, stone, tools, dressed stone, and households. A homestead can grow into a village with a quarry, mills, and workshops, then become a township by building a market and Town Hall. Improved housing and a fully supplied winter help unlock the Town Hall upgrade that earns City status. Housing, winter reserves, seasonal production, and placement determine how quickly the settlement can grow. [Progression and production rules](settlement-economy.md)
 
-Wood is both a building material and winter fuel. A field near the river can provide a better harvest and face a greater risk of flooding. The two-winter scenario shows how household count and food and wood reserves contributed to the result. [Construction and economy](https://github.com/MKovacik/Obzory/issues/6) · [Seasonal cycle](https://github.com/MKovacik/Obzory/issues/7)
+Open-ended valleys store logs for heat and mill surplus logs into construction planks. The two-winter scenario uses a shared wood stock for both uses. A field near the river can provide a better harvest and face a greater risk of flooding. The two-winter scenario shows how household count and reserves contributed to the result. [Seasonal timber production](timber-production.md) · [Seasonal cycle](https://github.com/MKovacik/Obzory/issues/7)
 
-For future production chains, the map should show the work that supplies the settlement and the reasons that work stops. Forest management is the first proposed example of how land, labor, transport, and storage can create a recurring decision. [Living settlements and production chains](living-settlements.md)
+The map shows the work that supplies the settlement. Forest management is the first example of how land, labor, transport, and storage can create a recurring decision. [Living settlements and production chains](living-settlements.md)
 
 ## Seasonal events
 

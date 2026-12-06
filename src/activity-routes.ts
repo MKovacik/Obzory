@@ -1,9 +1,9 @@
-import { forecastSeason, isStaffed, type BuildingType, type GameState } from "./game.ts";
+import { forecastSeason, isStaffed, usesForestry, type BuildingType, type GameState } from "./game.ts";
 import { bridgeBanks, neighbors, worldPosition, type Tile } from "./map.ts";
 
 export type ActivityRole = "resident" | "farmer" | "worker" | "hauler";
 type Point = [x: number, z: number, y?: number];
-export interface ActivityRoute { role: ActivityRole; points: Point[] }
+export interface ActivityRoute { role: ActivityRole; points: Point[]; cargo?: "logs" }
 
 interface Site {
   id: number;
@@ -64,6 +64,36 @@ function pathPoints(map: WalkableMap, path: number[]): Point[] {
   });
 }
 
+function timberApproach(map: WalkableMap, route: number[]): Point[] | undefined {
+  if (route.length < 2) return;
+  const origin = route[0];
+  const destination = route[route.length - 1];
+  const openTiles = route.slice(1, -1);
+  if (!openTiles.length) {
+    // Adjacent stands and buildings hand over at the shared edge, clear of their centers.
+    const [x, z] = worldPosition(map.tiles[origin]);
+    const [toX, toZ] = worldPosition(map.tiles[destination]);
+    const dx = toX - x;
+    const dz = toZ - z;
+    return [[x + dx * .46 - dz * .14, z + dz * .46 + dx * .14],
+      [x + dx * .54 + dz * .14, z + dz * .54 - dx * .14]];
+  }
+  return [nearSite(map.tiles, openTiles[0], origin), ...pathPoints(map, openTiles),
+    nearSite(map.tiles, openTiles[openTiles.length - 1], destination)];
+}
+
+function forestryRoute(map: WalkableMap, job: ReturnType<typeof forecastSeason>["timber"]["jobs"][number]): ActivityRoute | undefined {
+  if (job.reason) return;
+  if (job.kind === "replant") {
+    const points = timberApproach(map, job.path);
+    if (points) return { role: "worker", points };
+  }
+  if (!job.logs || job.yard === undefined) return;
+  const loadedRoute = job.kind === "harvest" ? job.path.slice(1) : job.path.slice(0, job.path.indexOf(job.yard) + 1).reverse();
+  const points = timberApproach(map, loadedRoute);
+  if (points) return { role: "hauler", points, cargo: "logs" };
+}
+
 function visit(map: WalkableMap, origin: Site, sites: Site[]): Point[] | undefined {
   const goals = new Map<number, number>();
   for (const site of sites) {
@@ -104,6 +134,8 @@ function haulerDestination(season: GameState["season"], origin: Site): BuildingT
 
 export function activityRoutes(state: GameState): ActivityRoute[] {
   const tiles = state.valley.tiles;
+  const forestry = usesForestry(state);
+  const isForestryJob = (type: BuildingType) => forestry && (type === "logging" || type === "sawmill");
   const isOpen = (id: number) => tiles[id].terrain === "meadow" && !state.buildings[id];
   const crossings = new Map<number, readonly [number, number]>();
   for (const [key, building] of Object.entries(state.buildings)) {
@@ -116,7 +148,9 @@ export function activityRoutes(state: GameState): ActivityRoute[] {
   const sites: Site[] = Object.entries(state.buildings).flatMap(([key, building]) => {
     const id = Number(key);
     const approaches = neighbors(tiles, id).filter(map.isOpen);
-    return approaches.length || building.type === "house" ? [{ id, ...building, approaches }] : [];
+    return approaches.length || building.type === "house" || isForestryJob(building.type)
+      ? [{ id, ...building, approaches }]
+      : [];
   });
   const routes: ActivityRoute[] = [];
   const destinations = sites.filter(site => CIVIC_SITES.includes(site.type));
@@ -134,8 +168,14 @@ export function activityRoutes(state: GameState): ActivityRoute[] {
   const staffed = sites.filter(site => isStaffed(state, site.id));
   if (state.outcome || !staffed.length) return routes;
 
-  const { byBuilding } = forecastSeason(state);
+  const { byBuilding, timber } = forecastSeason(state);
+  const forestWork = new Map<number, ActivityRoute>();
+  for (const [site, job] of Object.entries(timber.jobs)) {
+    const route = forestryRoute(map, job);
+    if (route) forestWork.set(Number(site), route);
+  }
   const active = staffed.filter(site => {
+    if (isForestryJob(site.type)) return forestWork.has(site.id);
     if (site.type === "field") return site.sown && state.season !== "winter";
     if (site.type === "logging") return true;
     const movement = byBuilding[site.id];
@@ -147,8 +187,13 @@ export function activityRoutes(state: GameState): ActivityRoute[] {
     const r = tiles[id].r - home.r;
     return Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
   };
-  active.sort((a, b) => distanceFromHome(a) - distanceFromHome(b) || a.id - b.id);
+  active.sort((a, b) => Number(forestWork.has(b.id)) - Number(forestWork.has(a.id)) || distanceFromHome(a) - distanceFromHome(b) || a.id - b.id);
   for (const site of active.slice(0, MAX_WORKERS)) {
+    const forestryWork = forestWork.get(site.id);
+    if (forestryWork) {
+      routes.push(forestryWork);
+      continue;
+    }
     const type = haulerDestination(state.season, site);
     const candidates = type === "granary" ? sites : active;
     const route = type && visit(map, site, candidates.filter(destination => destination.type === type));

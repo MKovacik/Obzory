@@ -4,9 +4,10 @@ import {
   type Building, type DrawnEvent, type GameState, type SeasonReport, type SeasonStock, type Stock,
 } from "./game.ts";
 import { EVENTS } from "./events.ts";
+import { MAX_FOREST_TIMBER, initialForestry, timberYardCapacity, type Forestry } from "./forestry.ts";
 import { MAP_VERSION, generateValley } from "./map.ts";
 
-const SAVE_VERSION = 4;
+const SAVE_VERSION = 5;
 
 function inheritedAssignments(buildings: GameState["buildings"], capacity: number): GameState["assignments"] {
   const sitesOfType = (type: Building["type"]) => Object.entries(buildings).flatMap(([id, building]) => building.type === type ? [Number(id)] : []);
@@ -49,29 +50,73 @@ function report(value: unknown, legacy: boolean, currentYear: number): value is 
     && integer(value.arrivals, 0, 1));
 }
 
-function stock(value: unknown, hasBlocks: boolean, min = 0): Stock | undefined {
+function stock(value: unknown, version: number, min = 0): Stock | undefined {
   if (!object(value)) return;
   const { food, wood, stone, tools } = value;
-  const blocks = hasBlocks ? value.blocks : 0;
-  const max = hasBlocks ? Number.MAX_SAFE_INTEGER : 10_000;
+  const blocks = version >= 4 ? value.blocks : 0;
+  const logs = version >= 5 ? value.logs : 0;
+  const planks = version >= 5 ? value.planks : 0;
+  const max = version >= 4 ? Number.MAX_SAFE_INTEGER : 10_000;
   if (!integer(food, min, max) || !integer(wood, min, max) || !integer(stone, min, max)
-    || !integer(tools, min, max) || !integer(blocks, min, max)) return;
-  return { food, wood, stone, tools, blocks };
+    || !integer(tools, min, max) || !integer(blocks, min, max) || !integer(logs, min, max) || !integer(planks, min, max)) return;
+  return { food, wood, logs, planks, stone, tools, blocks };
 }
 
-function seasonStock(value: unknown, hasBlocks: boolean): SeasonStock | undefined {
+function seasonStock(value: unknown, version: number): SeasonStock | undefined {
   if (!object(value)) return;
-  const opening = stock(value.opening, hasBlocks);
-  const production = stock(value.production, hasBlocks);
-  const consumption = stock(value.consumption, hasBlocks);
-  const events = stock(value.events, hasBlocks, -10_000);
-  const closing = stock(value.closing, hasBlocks);
+  const opening = stock(value.opening, version);
+  const production = stock(value.production, version);
+  const consumption = stock(value.consumption, version);
+  const events = stock(value.events, version, -10_000);
+  const closing = stock(value.closing, version);
   if (!opening || !production || !consumption || !events || !closing) return;
   for (const key of RESOURCE_KEYS) {
     const beforeEvents = opening[key] + (production[key] - consumption[key]);
     if (!integer(beforeEvents, 0, Number.MAX_SAFE_INTEGER) || closing[key] !== beforeEvents + events[key]) return;
   }
   return { opening, production, consumption, events, closing };
+}
+
+function restoreForestry(
+  value: unknown,
+  state: Pick<GameState, "mode" | "valley" | "buildings" | "logs" | "planks">,
+): Forestry | undefined {
+  if (!object(value)) return;
+  const { stands, yards, cuts, modes } = value;
+  if (!object(stands) || !object(yards) || !object(cuts) || !object(modes)) return;
+  const forestry = initialForestry(state.valley.start);
+  if (state.mode === "scenario") {
+    if (state.logs || state.planks || [stands, yards, cuts, modes].some(group => Object.keys(group).length)) return;
+    return forestry;
+  }
+  const tileIndex = (key: string) => {
+    const tile = Number(key);
+    return integer(tile, 0, state.valley.tiles.length - 1) && String(tile) === key ? tile : undefined;
+  };
+  for (const [key, count] of Object.entries(stands)) {
+    const tile = tileIndex(key);
+    if (tile === undefined || state.valley.tiles[tile].terrain !== "forest" || !integer(count, 0, MAX_FOREST_TIMBER - 1)) return;
+    forestry.stands[tile] = count;
+  }
+  let total = 0;
+  for (const [key, count] of Object.entries(yards)) {
+    const tile = tileIndex(key);
+    if (tile === undefined || !integer(count, 1, timberYardCapacity(state, tile))) return;
+    forestry.yards[tile] = count;
+    total += count;
+  }
+  if (total !== state.logs) return;
+  for (const [key, cut] of Object.entries(cuts)) {
+    const tile = tileIndex(key);
+    if (tile === undefined || !Object.hasOwn(forestry.stands, tile) || cut !== true) return;
+    forestry.cuts[tile] = true;
+  }
+  for (const [key, mode] of Object.entries(modes)) {
+    const tile = tileIndex(key);
+    if (tile === undefined || state.buildings[tile]?.type !== "logging" || mode !== "replant") return;
+    forestry.modes[tile] = mode;
+  }
+  return forestry;
 }
 
 export function deserializeGame(text: string): GameState {
@@ -83,15 +128,16 @@ export function deserializeGame(text: string): GameState {
     return reject();
   }
 
-  if (!object(saved) || (saved.version !== 1 && saved.version !== 2 && saved.version !== 3 && saved.version !== SAVE_VERSION)
+  if (!object(saved) || !integer(saved.version, 1, SAVE_VERSION)
     || (saved.mapVersion !== 1 && saved.mapVersion !== MAP_VERSION) || !object(saved.progress)) return reject();
-  const legacy = saved.version === 1;
-  const current = saved.version === SAVE_VERSION;
+  const { version } = saved;
+  const legacy = version === 1;
+  const current = version === SAVE_VERSION;
   const data = saved.progress;
-  const mode = current ? data.mode : "scenario";
+  const mode = version >= 4 ? data.mode : "scenario";
   if (mode !== "scenario" && mode !== "open-ended") return reject();
   const { seed, rng, year, workPoints, households, winterShortages, events, outcome } = data;
-  const materials = stock(legacy ? { ...data, stone: 0, tools: 0 } : data, current);
+  const materials = stock(legacy ? { ...data, stone: 0, tools: 0 } : data, version);
   if (!integer(seed, 0, 0xffffffff) || !integer(rng, 0, 0xffffffff)
     || !integer(year, 1, mode === "scenario" ? 2 : Number.MAX_SAFE_INTEGER) || !season(data.season)
     || !integer(workPoints, 0, legacy ? 6 : MAX_WORK_POINTS) || !materials
@@ -111,13 +157,15 @@ export function deserializeGame(text: string): GameState {
 
   let ledger: SeasonStock | null = null;
   if (!legacy && data.report && data.report.stock !== null) {
-    const savedStock = seasonStock(data.report.stock, current);
+    const savedStock = seasonStock(data.report.stock, version);
     if (!savedStock
       || savedStock.events.food !== events.reduce((total, item) => total + item.food, 0)
       || savedStock.events.wood !== events.reduce((total, item) => total + item.wood, 0)
       || savedStock.events.stone !== 0 || savedStock.events.tools !== 0 || savedStock.events.blocks !== 0
+      || savedStock.events.logs !== 0 || savedStock.events.planks !== 0
       || savedStock.consumption.food !== data.report.foodUsed + data.report.storageLoss
-      || savedStock.consumption.wood < data.report.woodUsed
+      || savedStock.consumption.wood + savedStock.consumption.logs < data.report.woodUsed
+      || (mode === "scenario" && Object.values(savedStock).some(line => line.logs || line.planks))
       || savedStock.production.food < data.report.harvest) return reject();
     ledger = savedStock;
   }
@@ -128,10 +176,11 @@ export function deserializeGame(text: string): GameState {
     const id = Number(key);
     if (!integer(id, 0, valley.tiles.length - 1) || String(id) !== key
       || !object(value) || typeof value.type !== "string" || !Object.hasOwn(BUILDINGS, value.type)
-      || (value.type === "bridge" && !current)
+      || (value.type === "bridge" && version < 4)
+      || ((value.type === "timberYard" || value.type === "sawmill") && (!current || mode !== "open-ended"))
       || typeof value.sown !== "boolean" || (value.type !== "field" && value.sown)) return reject();
     const building: Building = { type: value.type as Building["type"], sown: value.sown };
-    if (current && value.level !== undefined) {
+    if (version >= 4 && value.level !== undefined) {
       if (value.level !== 2 || (building.type !== "house" && building.type !== "townHall")) return reject();
       building.level = 2;
     }
@@ -153,6 +202,9 @@ export function deserializeGame(text: string): GameState {
         building.type === unlock.requires && building.level === unlock.requiresLevel)))) return reject();
   }
 
+  const forestry = current ? restoreForestry(data.forestry, { ...materials, mode, valley, buildings }) : initialForestry(valley.start);
+  if (!forestry) return reject();
+
   const capacity = workerCapacity({ households });
   const explicitStaffing = saved.version >= 3;
   const assignments: GameState["assignments"] = explicitStaffing ? {} : inheritedAssignments(buildings, capacity);
@@ -167,7 +219,7 @@ export function deserializeGame(text: string): GameState {
     if (workersAssigned({ assignments }) > capacity) return reject();
   }
   const state: GameState = {
-    ...materials, mode, seed, rng, year, season: data.season, workPoints, households, winterShortages, valley, buildings, assignments,
+    ...materials, mode, seed, rng, year, season: data.season, workPoints, households, winterShortages, valley, buildings, assignments, forestry,
     events, report: data.report ? { ...data.report, stock: ledger } : null, outcome,
   };
   if (workPoints > Math.max(6, workBudget(state))

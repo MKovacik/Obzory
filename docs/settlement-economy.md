@@ -1,6 +1,6 @@
 # Historical settlement economy
 
-The player balances winter reserves against growing the settlement. Both open-ended play and the two-winter scenario use these progression rules. The two-winter scenario keeps its village survival goal. [Growth rules and roadmap](settlement-growth.md)
+The player balances winter reserves against growing the settlement. Both open-ended play and the two-winter scenario use these progression rules. The two-winter scenario keeps its village survival goal. In open-ended play, the table's wood costs use planks or the flexible wood reserve. Winter heat uses logs or the flexible reserve. [Growth rules and roadmap](settlement-growth.md) · [Seasonal timber production](timber-production.md)
 
 ## Progression
 
@@ -24,7 +24,9 @@ Fields, logging sites, quarries, watermills, workshops, markets, and masonry sit
 | House | 2 | 3 | 0 | 0 | Makes room for one household. |
 | Bridge | 3 | 4 | 0 | 0 | Connects both sides of the river and opens the east bank for building. Choose a river hex with two clear meadow landings. |
 | Field | 2 | 0 | 0 | 0 | Sown each spring, including when built in spring. Yields 8 food at the end of autumn, or 10 beside a river. A riverside field also makes flood events possible. |
-| Logging site | 2 | 2 | 0 | 0 | Build beside a forest. Gathering costs one work point and normally yields 3 wood. Forests within two hexes of one or more logging sites yield 4. |
+| Logging site | 2 | 2 | 0 | 0 | Build beside a forest. In open-ended play, a staffed logger harvests to a yard or replants a stand. In the two-winter challenge, nearby forests yield one extra wood per manual trip. |
+| Timber Yard | 2 | 3 | 0 | 0 | Open-ended play. Stores up to 12 logs at the yard. |
+| Sawmill | 3 | 4 | 0 | 0 | Open-ended play. With a worker, turns 2 delivered logs into 3 planks after seasonal heating needs are reserved. |
 | Granary | 3 | 4 | 0 | 0 | One granary prevents harvest spoilage. Without it, lose 1 food per started block of 8 harvested food, up to 3 per autumn. Food acquired by trade is unaffected. |
 | Well | 2 | 2 | 0 | 0 | One well reduces a summer drought's food loss from 3 to 1. |
 | Quarry | 2 | 2 | 0 | 0 | Village. Build beside a hill or mountain. Each quarry produces 2 stone at the end of spring, summer, and autumn. |

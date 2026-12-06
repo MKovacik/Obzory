@@ -4,7 +4,9 @@ This proposal makes the settlement's work visible on the map. A player should be
 
 The player chooses what to build, whom to assign, which resources to protect, and where to expand. Workers repeat their assignments as seasons pass. The player can change the plan when demand, land, or supplies change. [Seasonal turns](game-design.md) · [Current workforce and forecasts](settlement-workforce.md)
 
-## First proposal: forestry and timber
+## Forestry and timber
+
+See [Seasonal timber production](timber-production.md) for the playable rules and starting values.
 
 **Forest → timber yard → sawmill → construction.** The timber yard also supplies logs for heating.
 

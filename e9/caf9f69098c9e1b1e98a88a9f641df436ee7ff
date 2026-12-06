@@ -1,0 +1,82 @@
+src/preview.ts
+  s_8fce1bb0025429::t_729d5dc6e50097 9,18,20,23,26-34,66,110-112,283
+docs/settlement-workforce.md
+  s_8fce1bb0025429::t_8aefdef025be1a 21,23,35
+docs/README.md
+  s_8fce1bb0025429::t_09946f71176c94 4
+  s_8fce1bb0025429::t_8aefdef025be1a 5-6
+test/staffing.test.mjs
+  s_8fce1bb0025429::t_2f720dfc29aa89 53,168,182,211
+src/assets/kaykit/fence_stone_straight.gltf
+  s_8fce1bb0025429::t_7dccb28271d252 1
+docs/game-design.md
+  s_8fce1bb0025429::t_8aefdef025be1a 5,9,15,17
+src/save.ts
+  s_8fce1bb0025429::t_3d70eda5f04bda 3,9,44-45,52-59,62-69,74,86,89,91-101,104,114-115,118,132-137,144,148-150,154-156,167,170-172
+  s_8fce1bb0025429::t_900c9ccac19466 70-73
+docs/research-settlement-growth.md
+  s_8fce1bb0025429::t_3eed1c17572771 1-56
+src/game.ts
+  s_8fce1bb0025429::t_371f7e52282f5b 6,8,18,21,37-43,49-61,63,67,100,116,119,121,128,144-169,172-188,195-196
+  s_8fce1bb0025429::t_b7b8809db6c37a 257-260,300,336-347,426,429-430,494-498,500-501,520,545-546,551-555,565,571,578,621-622
+  s_8fce1bb0025429::t_02e32369294b41 282,441-444,448,469-470,488-489,499,502,506-507,511,567-568
+  s_8fce1bb0025429::t_3e396ea020fb1f 34
+  s_8fce1bb0025429::t_b01050ccd0f02f 298-299
+  s_8fce1bb0025429::t_5896b4ea12a5bb 348,352-353,355,388-389,537,547-550
+  s_8fce1bb0025429::t_f95385be3a47a1 503
+src/assets/kaykit/building_blacksmith_yellow.gltf
+  s_8fce1bb0025429::t_7dccb28271d252 1
+index.html
+  s_8fce1bb0025429::t_46c16db1892501 43,108-121,144-145,193,214,221-225
+  s_8fce1bb0025429::t_dd76210399fedd 40-42,66
+src/main.ts
+  s_8fce1bb0025429::t_907f45f05373b3 221-223,675,683,686,763,774,778-779,797-800,929,937,976,984-988,998,1036-1045,1053-1055,1104,1117,1120
+  s_8fce1bb0025429::t_158f701267f0a9 233,236,485-486,513-514
+  s_8fce1bb0025429::t_27f40f9eb38de0 2-7,41,44-54,56,60-62,67-69,71,76,167,185-192,204,206-214,219-220,224,231,275,299
+  s_8fce1bb0025429::t_10ef981cfd5a46 412,429-484,487-489,501,504,510,518-521,528,547,581-582,625-628
+test/growth.test.mjs
+  s_8fce1bb0025429::t_324c3de51d23aa 61-64,108,153-155,164-170,180-182
+  s_8fce1bb0025429::t_29e61c83024108 32-33
+  s_8fce1bb0025429::t_785f3a00b872ff 1-31,34-60,65-107,109-152,156-163,171-179,183-216
+src/assets/kaykit/building_home_B_red.gltf
+  s_8fce1bb0025429::t_7dccb28271d252 1
+docs/settlement-economy.md
+  s_8fce1bb0025429::t_197fd3c4da7f45 57
+  s_8fce1bb0025429::t_8aefdef025be1a 3,11-12,14,20,33-34,36,42,49-50,62
+test/game.test.mjs
+  s_8fce1bb0025429::t_6137f5a6c11997 299-301,311-312,373
+docs/settlement-growth.md
+  s_8fce1bb0025429::t_09946f71176c94 1-44,47-58
+  s_8fce1bb0025429::t_197fd3c4da7f45 45-46
+src/style.css
+  s_8fce1bb0025429::t_4c578470375b6a 575
+  s_8fce1bb0025429::t_05ebd1e8b1a182 37,119,121,307-339,386,412,432,438-447,463,471,475,519,522,567-568,576,588-591
+docs/architecture.md
+  s_8fce1bb0025429::t_8aefdef025be1a 13,21
+src/assets/kaykit/building_castle_blue.gltf
+  s_8fce1bb0025429::t_7dccb28271d252 1
+docs/research-city-governance.md
+  s_8fce1bb0025429::t_f75397e5eb6454 12-13,16,28,37,43,49
+  s_8fce1bb0025429::t_f9180c94b05425 1-11,14-15,17-27,29-36,38-42,44-48,50-61
+docs/settlement-playtest.md
+  s_8fce1bb0025429::t_ed5e2dedfd90e6 14-16,18-20,25-27
+  s_8fce1bb0025429::t_c9660be9ca8c75 17,21-24
+README.md
+  s_8fce1bb0025429::t_8aefdef025be1a 5,13,40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e9caf9f69098c9e1b1e98a88a9f641df436ee7ff",
+  "prompts": {},
+  "sessions": {
+    "s_8fce1bb0025429": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2464f-339d-7d51-b0b1-254417277f4e",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Michal Kovacik <michal.kovacik@telekom.com>"
+    }
+  }
+}

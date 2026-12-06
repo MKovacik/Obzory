@@ -1,0 +1,19 @@
+src/main.ts
+  s_8fce1bb0025429::t_8be7fabfa5879a 720-724
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "090adf96cba466e58e45fb676e9cf1fa589f8a9f",
+  "prompts": {},
+  "sessions": {
+    "s_8fce1bb0025429": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2464f-339d-7d51-b0b1-254417277f4e",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Michal Kovacik <michal.kovacik@telekom.com>"
+    }
+  }
+}

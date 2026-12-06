@@ -4,7 +4,9 @@
 
 Each household provides two workers. A productive building has one slot. Open **City** and assign a free worker or release the worker currently assigned to that building. Each change applies immediately to the seasonal forecast and can be reversed until the season ends. Assignments use neither work points nor supplies. Construction still uses its usual work points and materials.
 
-A newly built productive site gets one available worker if the settlement has room in its worker pool. The site opens unstaffed when everyone is already assigned. New households increase the pool at the next season reset. Assignments carry over between seasons, including winter. Idle buildings keep their workers until the player releases them. A finished scenario preserves its last assignments for inspection.
+Choose **Move worker** on an occupied building to transfer its worker directly to an empty slot. The dialog compares both buildings' inputs and output and the settlement's projected reserves before the move. A single confirmation changes both assignments. The total assigned count stays constant, so a transfer also works when everyone is assigned.
+
+A newly built productive site gets one available worker if the settlement has room in its worker pool. The site opens unstaffed when everyone is already assigned. New households increase the pool at the next season reset. Assignments carry over between seasons, including winter. Idle buildings keep their workers until the player releases or moves them. A finished scenario preserves its last assignments for inspection.
 
 ## Work by building
 

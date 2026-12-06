@@ -4,7 +4,7 @@ import {
   RESOURCE_KEYS, buildingBenefit, buildingStatus, createInitialGameState, forecastSeason, isStaffed,
   performAction, previewAction, workerCapacity, workersAssigned,
 } from "../src/game.ts";
-import { neighbors } from "../src/map.ts";
+import { borders, neighbors } from "../src/map.ts";
 import { buildingLocations } from "../src/placement.ts";
 import { deserializeGame, serializeGame } from "../src/save.ts";
 
@@ -33,6 +33,70 @@ test("construction fills open worker slots and a full pool can be redistributed 
   assert.deepEqual(end(moved).assignments, moved.assignments);
   const finished = { ...moved, outcome: "success" };
   assert.equal(staff(finished, second, false), finished);
+});
+
+test("a direct move at full capacity replaces only assignments and survives a save round-trip", () => {
+  const start = createInitialGameState(42);
+  const [source, occupied, destination] = buildingLocations(start, "field").ids;
+  const state = field(field(field(start, source), occupied), destination);
+  const before = structuredClone(state);
+  assert.equal(workersAssigned(state), workerCapacity(state));
+
+  const action = { type: "move-worker", from: source, to: destination };
+  const { work, wood, stone, tools, reason } = previewAction(state, action);
+  assert.deepEqual({ work, wood, stone, tools, reason }, { work: 0, wood: 0, stone: 0, tools: 0, reason: undefined });
+  const moved = performAction(state, action);
+  assert.deepEqual(moved, { ...before, assignments: { [occupied]: true, [destination]: true } });
+  assert.deepEqual(state, before);
+  assert.equal(moved.events, state.events);
+  assert.equal(moved.report, state.report);
+  assert.equal(JSON.parse(serializeGame(moved)).version, 3);
+  assert.deepEqual(deserializeGame(serializeGame(moved)), moved);
+
+  for (const [from, to] of [[source, source], [source, occupied], [destination, source],
+    [source, start.valley.start], [start.valley.start, destination], [source, -1], [-1, destination]]) {
+    const invalid = { type: "move-worker", from, to };
+    assert.ok(previewAction(state, invalid).reason);
+    assert.equal(performAction(state, invalid), state);
+  }
+  const finished = { ...state, outcome: "success" };
+  assert.ok(previewAction(finished, action).reason);
+  assert.equal(performAction(finished, action), finished);
+});
+
+test("a direct move forecasts both buildings and dependent production in the season report", () => {
+  const start = { ...createInitialGameState(42), season: "autumn", households: 2, food: 0 };
+  const [quarry] = buildingLocations(start, "quarry").ids;
+  const [destination, workshop, market] = buildingLocations(start, "field").ids.filter(id => id !== quarry);
+  const state = {
+    ...start,
+    wood: 1,
+    buildings: {
+      ...start.buildings,
+      [quarry]: { type: "quarry", sown: false },
+      [destination]: { type: "field", sown: true },
+      [workshop]: { type: "workshop", sown: false },
+      [market]: { type: "market", sown: false },
+    },
+    assignments: { [quarry]: true, [workshop]: true, [market]: true },
+  };
+  const before = forecastSeason(state);
+  assert.deepEqual(before.byBuilding, {
+    [quarry]: { production: { stone: 2 }, consumption: {} },
+    [workshop]: { production: { tools: 1 }, consumption: { wood: 1, stone: 1 } },
+    [market]: { production: { food: 4 }, consumption: { tools: 1 } },
+  });
+  const planned = performAction(state, { type: "move-worker", from: quarry, to: destination });
+  const after = forecastSeason(planned);
+  const harvest = borders(state.valley.tiles, destination, "river") ? 10 : 8;
+  assert.deepEqual(after.byBuilding, { [destination]: { production: { food: harvest }, consumption: {} } });
+  const resolved = end(planned);
+  const report = resolved.report.stock;
+  assert.deepEqual(report.production, after.production);
+  assert.deepEqual(report.consumption, after.consumption);
+  for (const resource of RESOURCE_KEYS) {
+    assert.equal(report.closing[resource], after.closing[resource] + report.events[resource]);
+  }
 });
 
 test("harvest forecasts attribute overlapping mills once and autumn clears unattended crops", () => {

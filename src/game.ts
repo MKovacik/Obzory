@@ -103,6 +103,7 @@ export type Action =
   | { type: "build"; tile: number; building: BuildingType }
   | { type: "gather"; tile: number }
   | { type: "staff"; tile: number; assigned: boolean }
+  | { type: "move-worker"; from: number; to: number }
   | { type: "respond"; id: string }
   | { type: "end" };
 
@@ -272,6 +273,16 @@ export function previewAction(state: GameState, action: Action): ActionPreview {
       else if (isStaffed(state, action.tile) === action.assigned) reason = action.assigned ? "Already staffed." : "No worker assigned.";
       else if (action.assigned && !hasFreeWorker(state)) reason = "All workers are assigned.";
       return { ...NO_MATERIALS, work: 0, effect: action.assigned ? "Assign a worker." : "Release the worker.", reason };
+    }
+    case "move-worker": {
+      const source = state.buildings[action.from];
+      const destination = state.buildings[action.to];
+      let reason;
+      if (action.from === action.to) reason = "Choose a different destination.";
+      else if (!source || !WORKER_BUILDINGS.has(source.type) || !isStaffed(state, action.from)) reason = "The source needs an assigned worker.";
+      else if (!destination || !WORKER_BUILDINGS.has(destination.type)) reason = "The destination needs a worker slot.";
+      else if (isStaffed(state, action.to)) reason = "The destination already has a worker.";
+      return { ...NO_MATERIALS, work: 0, effect: "Move the worker.", reason };
     }
     case "respond": {
       const response = EVENTS.find(event => event.id === action.id)?.response;
@@ -478,9 +489,12 @@ export function performAction(state: GameState, action: Action): GameState {
   const { reason, work, wood, stone, tools } = previewAction(state, action);
   if (reason) return state;
   if (action.type === "end") return advanceSeason(state);
-  if (action.type === "staff") {
+  if (action.type === "staff" || action.type === "move-worker") {
     const assignments = { ...state.assignments };
-    if (action.assigned) assignments[action.tile] = true;
+    if (action.type === "move-worker") {
+      delete assignments[action.from];
+      assignments[action.to] = true;
+    } else if (action.assigned) assignments[action.tile] = true;
     else delete assignments[action.tile];
     return { ...state, assignments };
   }

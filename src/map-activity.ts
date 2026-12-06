@@ -12,7 +12,12 @@ type Actor = ActorModel & {
 };
 
 const PAUSE = .65;
-const SPEED = { resident: .63, farmer: .48, hauler: .5 };
+const SPEED = { resident: .63, farmer: .48, worker: .53, hauler: .5 };
+
+function sameRoute(a: ActivityRoute, b: ActivityRoute): boolean {
+  return a.role === b.role && a.points.length === b.points.length
+    && a.points.every(([x, z], index) => x === b.points[index][0] && z === b.points[index][1]);
+}
 
 export function createMapActivity(create: (role: ActivityRole) => ActorModel, wheelbarrow: Mesh) {
   const group = new Group();
@@ -20,6 +25,7 @@ export function createMapActivity(create: (role: ActivityRole) => ActorModel, wh
   const shadowGeometry = new CircleGeometry(.13, 10).rotateX(-Math.PI / 2);
   const shadowMaterial = new MeshBasicMaterial({ color: 0x26301f, opacity: .31, transparent: true, depthWrite: false });
   const models = new Map<ActivityRole, ActorModel[]>();
+  let previousRoutes: ActivityRoute[] = [];
 
   function modelFor(role: ActivityRole, index: number): ActorModel {
     const pool = models.get(role) ?? [];
@@ -61,10 +67,13 @@ export function createMapActivity(create: (role: ActivityRole) => ActorModel, wh
   }
 
   function show(state: GameState): void {
+    const routes = activityRoutes(state);
+    if (routes.length === previousRoutes.length && routes.every((route, index) => sameRoute(route, previousRoutes[index]))) return;
+    previousRoutes = routes;
     group.clear();
     actors.length = 0;
-    const used: Record<ActivityRole, number> = { resident: 0, farmer: 0, hauler: 0 };
-    for (const { role, points: path } of activityRoutes(state)) {
+    const used: Record<ActivityRole, number> = { resident: 0, farmer: 0, worker: 0, hauler: 0 };
+    for (const { role, points: path } of routes) {
       const points = path.filter((point, index) => !index || point[0] !== path[index - 1][0] || point[1] !== path[index - 1][1]);
       const distances = [0];
       let runLength = 0;

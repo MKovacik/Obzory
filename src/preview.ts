@@ -6,7 +6,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import atlas from "./assets/kaykit/hexagons_medieval.png?inline";
 import { loadActivityModels } from "./activity-models.ts";
-import type { BuildingType, GameState } from "./game.ts";
+import { RESOURCE_KEYS, type BuildingType, type GameState } from "./game.ts";
 import { MAP_SIZE, worldPosition, type Tile } from "./map.ts";
 import { createMapActivity } from "./map-activity.ts";
 
@@ -274,7 +274,8 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
 
     if (previousState?.valley !== state.valley || previousState.buildings !== state.buildings
       || previousState.season !== state.season || previousState.households !== state.households
-      || (previousState.tools > 0) !== (state.tools > 0)) {
+      || previousState.assignments !== state.assignments || previousState.outcome !== state.outcome
+      || RESOURCE_KEYS.some(resource => previousState?.[resource] !== state[resource])) {
       activity?.show(state);
     }
 

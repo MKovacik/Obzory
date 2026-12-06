@@ -1,11 +1,19 @@
 import {
-  BUILDINGS, BUILDING_UNLOCKS, MAX_HARVEST_STORAGE_LOSS, MAX_WORK_POINTS, RESOURCE_KEYS, SEASONS, buildingTerrainRestriction, workBudget,
+  BUILDINGS, BUILDING_UNLOCKS, MAX_HARVEST_STORAGE_LOSS, MAX_WORK_POINTS, RESOURCE_KEYS, SEASONS, WORKER_BUILDINGS,
+  buildingTerrainRestriction, workBudget, workerCapacity, workersAssigned,
   type Building, type DrawnEvent, type GameState, type SeasonReport, type SeasonStock, type Stock,
 } from "./game.ts";
 import { EVENTS } from "./events.ts";
 import { MAP_VERSION, generateValley } from "./map.ts";
 
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
+
+function inheritedAssignments(buildings: GameState["buildings"], capacity: number): GameState["assignments"] {
+  const sitesOfType = (type: Building["type"]) => Object.entries(buildings).flatMap(([id, building]) => building.type === type ? [Number(id)] : []);
+  const industries = (["quarry", "workshop", "market", "watermill", "logging"] as const).map(sitesOfType);
+  const priority = [...sitesOfType("field"), ...industries.flatMap(sites => sites.slice(0, 1)), ...industries.flatMap(sites => sites.slice(1))];
+  return Object.fromEntries(priority.slice(0, capacity).map(tile => [tile, true] as const));
+}
 
 export function serializeGame(state: GameState): string {
   const { valley, ...progress } = state;
@@ -62,7 +70,8 @@ export function deserializeGame(text: string): GameState {
     return reject();
   }
 
-  if (!object(saved) || (saved.version !== 1 && saved.version !== SAVE_VERSION) || saved.mapVersion !== MAP_VERSION || !object(saved.progress)) return reject();
+  if (!object(saved) || (saved.version !== 1 && saved.version !== 2 && saved.version !== SAVE_VERSION)
+    || saved.mapVersion !== MAP_VERSION || !object(saved.progress)) return reject();
   const legacy = saved.version === 1;
   const data = saved.progress;
   const { seed, rng, year, workPoints, food, wood, households, winterShortages, events, outcome } = data;
@@ -117,8 +126,20 @@ export function deserializeGame(text: string): GameState {
       || (unlock.requires && !counts.has(unlock.requires)))) return reject();
   }
 
+  const capacity = workerCapacity({ households });
+  const assignments: GameState["assignments"] = saved.version === SAVE_VERSION ? {} : inheritedAssignments(buildings, capacity);
+  if (saved.version === SAVE_VERSION) {
+    if (!object(data.assignments)) return reject();
+    for (const [key, value] of Object.entries(data.assignments)) {
+      const tile = Number(key);
+      const building = buildings[tile];
+      if (String(tile) !== key || value !== true || !building || !WORKER_BUILDINGS.has(building.type)) return reject();
+      assignments[tile] = true;
+    }
+    if (workersAssigned({ assignments }) > capacity) return reject();
+  }
   const state: GameState = {
-    seed, rng, year, season: data.season, workPoints, food, wood, stone, tools, households, winterShortages, valley, buildings,
+    seed, rng, year, season: data.season, workPoints, food, wood, stone, tools, households, winterShortages, valley, buildings, assignments,
     events, report: data.report ? { ...data.report, stock: ledger } : null, outcome,
   };
   if (workPoints > Math.max(6, workBudget(state))) return reject();

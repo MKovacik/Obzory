@@ -1,7 +1,8 @@
 import {
-  BUILDINGS, RESOURCE_KEYS, SEASONS, VILLAGE_GOAL, buildingBenefit, buildingStatus,
-  createInitialGameState, performAction, previewAction, settlementStage, workBudget,
-  type Action, type ActionPreview, type BuildingType, type GameState, type Resource, type SeasonReport,
+  BUILDINGS, RESOURCE_KEYS, SEASONS, VILLAGE_GOAL, WORKER_BUILDINGS, buildingBenefit, buildingStatus,
+  createInitialGameState, forecastSeason, isStaffed, performAction, previewAction, settlementStage,
+  workBudget, workerCapacity, workersAssigned,
+  type Action, type ActionPreview, type BuildingType, type GameState, type Resource, type SeasonReport, type Stock,
 } from "./game.ts";
 import { EVENTS } from "./events.ts";
 import { DIRECTIONS, borders, buildable, indexAt } from "./map.ts";
@@ -57,6 +58,12 @@ let placement: { building: BuildingType; eligible: number[]; focused: number | n
 let justBuilt: number | null = null;
 let view: Awaited<ReturnType<typeof mountPreview>> | undefined;
 let confirmed: (() => void) | undefined;
+
+interface StaffingChange {
+  tile: number;
+  assigned: boolean;
+  previousClosing: Stock;
+}
 
 try {
   const saved = localStorage.getItem(saveKey);
@@ -159,9 +166,11 @@ function submit(action: Action): void {
   const preview = previewAction(state, action);
   if (preview.reason) return;
 
-  const transition = action.type === "end" || preview.work === state.workPoints;
+  const transition = action.type === "end" || (preview.work > 0 && preview.work === state.workPoints);
   const next = performAction(state, action);
   if (next === state) return;
+  const staffingChange = action.type === "staff"
+    ? { tile: action.tile, assigned: action.assigned, previousClosing: forecastSeason(state).closing } : undefined;
   const apply = () => {
     state = next;
     if (action.type === "build" || transition) placement = null;
@@ -175,7 +184,7 @@ function submit(action: Action): void {
       announce(construction);
     }
     persist();
-    update();
+    update(staffingChange);
     if (transition) openReport(construction);
     else if (action.type === "respond") element("report-title").focus({ preventScroll: true });
     else if (action.type === "build") canvas.focus();
@@ -222,7 +231,55 @@ function thumbnail(src: string | undefined, className: string): HTMLImageElement
   return image;
 }
 
-function drawCity(): void {
+function stockAmounts(stock: Partial<Stock>, showSign = false): string[] {
+  return RESOURCE_KEYS.flatMap(resource => {
+    const amount = stock[resource] ?? 0;
+    const name = resource === "tools" && Math.abs(amount) === 1 ? "tool" : resource;
+    return amount ? [`${showSign ? signed(amount) : amount} ${name}`] : [];
+  });
+}
+
+function drawCityForecast(forecast: ReturnType<typeof forecastSeason> | undefined): void {
+  element("city-forecast").hidden = !forecast;
+  if (!forecast) return;
+  element("city-forecast-period").textContent = `${capitalize(state.season)} · Year ${state.year}, before incoming events`;
+  const rows = RESOURCE_KEYS.map(resource => {
+    const row = document.createElement("tr");
+    row.dataset.forecastResource = resource;
+    const name = document.createElement("th");
+    name.scope = "row";
+    const image = thumbnail(view?.thumbnails.icons.get(resource), "ledger-icon");
+    if (image) name.append(image);
+    name.append(capitalize(resource));
+    row.append(name);
+    const made = row.insertCell();
+    made.dataset.forecastValue = "made";
+    made.textContent = signed(forecast.production[resource]);
+    made.classList.toggle("gain", forecast.production[resource] > 0);
+    const used = row.insertCell();
+    used.dataset.forecastValue = "used";
+    used.textContent = signed(-forecast.consumption[resource]);
+    const left = row.insertCell();
+    left.dataset.forecastValue = "left";
+    left.textContent = String(forecast.closing[resource]);
+    return row;
+  });
+  element("city-forecast-values").replaceChildren(...rows);
+}
+
+function drawCity(change?: StaffingChange): void {
+  const workerSelector = change ? `button[data-worker-tile="${change.tile}"]` : "";
+  const previousTop = change ? cityDialog.querySelector(workerSelector)?.getBoundingClientRect().top : undefined;
+  const forecast = state.outcome ? undefined : forecastSeason(state);
+  const assignedCount = workersAssigned(state);
+  const capacity = workerCapacity(state);
+  const available = capacity - assignedCount;
+  const changes: Partial<Stock> = {};
+  if (change && forecast) {
+    for (const resource of RESOURCE_KEYS) changes[resource] = forecast.closing[resource] - change.previousClosing[resource];
+  }
+  const changedAmounts = stockAmounts(changes, true);
+  const delta = changedAmounts.length ? `Projected reserves ${changedAmounts.join(", ")}.` : "Season reserve change of 0.";
   const stage = settlementStage(state);
   const buildings = Object.entries(state.buildings);
   const houses = buildings.filter(([, building]) => building.type === "house").length;
@@ -256,6 +313,10 @@ function drawCity(): void {
     return item;
   });
   element("city-stock").replaceChildren(...stock);
+  element("city-workers-available").textContent = `${available} available`;
+  const staffingHint = !state.outcome && !available ? " Release a worker to assign elsewhere." : "";
+  element("city-workers-assigned").textContent = `${assignedCount} of ${capacity} assigned.${staffingHint}`;
+  drawCityForecast(forecast);
 
   element("city-building-title").textContent = `Buildings (${buildings.length})`;
   const inventory = buildings.map(([key, building]) => {
@@ -269,13 +330,52 @@ function drawCity(): void {
     site.className = "city-building-site";
     site.textContent = `Hex ${tile.q}, ${tile.r}`;
     details.append(title, site);
+    const needsWorker = WORKER_BUILDINGS.has(building.type);
+    const staffed = needsWorker && isStaffed(state, id);
     const benefit = buildingBenefit(state, building.type, id, building);
-    const status = buildingStatus(state, id);
+    const status = needsWorker && (!staffed || state.outcome) ? "" : buildingStatus(state, id, forecast);
     details.append(paragraph(benefit));
     if (status && status !== benefit) {
       const current = paragraph(status);
       current.className = "city-building-status";
       details.append(current);
+    }
+    if (needsWorker) {
+      const assignment = paragraph(staffed ? "1 worker assigned" : "No worker assigned");
+      assignment.className = "city-building-worker";
+      details.append(assignment);
+    }
+    const output = forecast?.byBuilding[id];
+    if (output) {
+      const made = stockAmounts(output.production);
+      const used = stockAmounts(output.consumption);
+      const flow = [made.length ? `Makes ${made.join(", ")}.` : "", used.length ? `Uses ${used.join(", ")}.` : ""].filter(Boolean).join(" ");
+      if (flow) {
+        const production = paragraph(flow);
+        production.className = "city-building-production";
+        details.append(production);
+      }
+    }
+    if (change?.tile === id) {
+      const comparison = paragraph(delta);
+      comparison.className = "city-building-delta";
+      details.append(comparison);
+    }
+    const controls = document.createElement("div");
+    controls.className = "city-building-controls";
+    if (needsWorker && !state.outcome) {
+      const staff = document.createElement("button");
+      const action = { type: "staff", tile: id, assigned: !staffed } as const;
+      const reason = previewAction(state, action).reason;
+      staff.type = "button";
+      staff.textContent = staffed ? "Release worker" : "Assign worker";
+      staff.className = staffed ? "city-worker-action" : "city-worker-action assign-worker";
+      staff.dataset.workerTile = String(id);
+      staff.disabled = Boolean(reason);
+      if (reason) staff.title = reason;
+      staff.setAttribute("aria-label", `${staff.textContent} ${staffed ? "from" : "to"} ${name} at hex ${tile.q}, ${tile.r}`);
+      staff.addEventListener("click", () => submit(action));
+      controls.append(staff);
     }
     const locate = document.createElement("button");
     locate.type = "button";
@@ -288,13 +388,24 @@ function drawCity(): void {
       view?.revealTile(id);
       canvas.focus();
     });
+    controls.append(locate);
     const row = document.createElement("li");
+    row.dataset.cityTile = String(id);
     const image = thumbnail(view?.thumbnails.cards.get(building.type), "city-building-art");
     if (image) row.append(image);
-    row.append(details, locate);
+    row.append(details, controls);
     return row;
   });
   element("city-buildings").replaceChildren(...inventory);
+  if (change) {
+    const replacement = cityDialog.querySelector<HTMLButtonElement>(workerSelector);
+    replacement?.focus({ preventScroll: true });
+    if (replacement && previousTop !== undefined) cityDialog.scrollTop += replacement.getBoundingClientRect().top - previousTop;
+    const name = BUILDINGS[state.buildings[change.tile].type].name;
+    element("city-staffing-announcement").textContent = `Worker ${change.assigned ? "assigned to" : "released from"} ${name}. ${delta}`;
+  } else {
+    element("city-staffing-announcement").textContent = "";
+  }
 }
 
 function signed(amount: number): string {
@@ -635,7 +746,7 @@ function nextObjective(): string {
   return "Use City to check reserves and see which buildings are ready to produce.";
 }
 
-function update(): void {
+function update(staffingChange?: StaffingChange): void {
   element("objective").textContent = nextObjective();
   element("season").textContent = `${capitalize(state.season)} · Year ${state.year}`;
   element("work-points").textContent = String(state.workPoints);
@@ -644,6 +755,7 @@ function update(): void {
   drawPanels();
   drawReport();
   drawOutcome();
+  if (cityDialog.open) drawCity(staffingChange);
   const report = element("open-report");
   const pending = pendingResponses();
   const count = element("pending-events");
@@ -671,6 +783,11 @@ element("open-city").addEventListener("click", () => {
   cityDialog.showModal();
   cityDialog.scrollTop = 0;
   element("city-title").focus();
+});
+element("city-show-buildings").addEventListener("click", () => {
+  const heading = element("city-building-title");
+  heading.scrollIntoView({ block: "start" });
+  heading.focus({ preventScroll: true });
 });
 element("game-menu").addEventListener("click", () => menuDialog.showModal());
 element("open-report").addEventListener("click", () => openReport());
@@ -731,6 +848,10 @@ function loadState(next: typeof state): void {
   justBuilt = null;
   persist();
   update();
+  if (cityDialog.open) {
+    cityDialog.scrollTop = 0;
+    element("city-title").focus();
+  }
 }
 
 element("randomize").addEventListener("click", () => { seed.value = String(randomSeed()); });

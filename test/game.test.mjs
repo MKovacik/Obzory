@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { RESOURCE_KEYS, buildingStatus, createInitialGameState, performAction, previewAction, settlementStage, workBudget } from "../src/game.ts";
+import { RESOURCE_KEYS, buildingStatus, createInitialGameState, isStaffed, performAction, previewAction, settlementStage, workBudget } from "../src/game.ts";
 import { EVENTS } from "../src/events.ts";
 import { borders, buildable, findStart, generateValley, neighbors } from "../src/map.ts";
 import { deserializeGame, serializeGame } from "../src/save.ts";
@@ -140,6 +140,8 @@ test("an autumn granary protects a scaled harvest and saved reports retain their
   assert.deepEqual(deserializeGame(serializeGame(unprotected)), unprotected);
 
   const previous = JSON.parse(serializeGame(unprotected));
+  previous.version = 2;
+  delete previous.progress.assignments;
   previous.progress.report.storageLoss = 1;
   previous.progress.report.stock.consumption.food -= 2;
   previous.progress.report.stock.closing.food += 2;
@@ -232,12 +234,13 @@ test("construction unlocks and costs explain what a settlement needs next", () =
 });
 
 test("watermill bonuses affect the field preview and harvest at most once per field", () => {
-  const state = createInitialGameState(42);
+  const state = { ...createInitialGameState(42), households: 2 };
   const { tiles } = state.valley;
   const millSites = field => neighbors(tiles, field).filter(id => id !== state.valley.start && buildable(tiles[id]) && borders(tiles, id, "river"));
   const field = buildingLocations(state, "field").ids.find(id => millSites(id).length >= 2);
   const [first, second] = millSites(field);
   state.buildings[first] = state.buildings[second] = { type: "watermill", sown: false };
+  state.assignments = { [first]: true, [second]: true };
   const expected = borders(tiles, field, "river") ? 12 : 10;
   assert.equal(previewAction(state, { type: "build", building: "field", tile: field }).effect, `Yields ${expected} food this autumn.`);
   const winter = end(end(end(build(state, field, "field"))));
@@ -250,7 +253,7 @@ test("watermill placement shows the marginal harvest and separates sown and futu
   const [singleSite, doubleSite] = [13, 44];
   const [sharedField, extraField] = [12, 77];
   const autumn = {
-    ...state, season: "autumn", households: 2, stone: 4, buildings: {
+    ...state, season: "autumn", households: 2, stone: 4, assignments: { [sharedField]: true, [extraField]: true }, buildings: {
       ...state.buildings,
       2: { type: "quarry", sown: false },
       [sharedField]: { type: "field", sown: true },
@@ -276,10 +279,12 @@ test("watermill placement shows the marginal harvest and separates sown and futu
 
 test("production prioritizes workshops by hex, trades when short, and pauses quarrying and tools in winter", () => {
   const start = createInitialGameState(42);
-  const [quarry, first, second, market] = buildingLocations(start, "field").ids;
+  const [quarry, first, second, market, house] = buildingLocations(start, "field").ids;
   const state = {
-    ...start, food: 0, wood: 1, season: "summer", buildings: {
+    ...start, food: 0, wood: 1, season: "summer", households: 2,
+    assignments: { [quarry]: true, [first]: true, [second]: true, [market]: true }, buildings: {
       ...start.buildings,
+      [house]: { type: "house", sown: false },
       [quarry]: { type: "quarry", sown: false },
       [first]: { type: "workshop", sown: false },
       [second]: { type: "workshop", sown: false },
@@ -293,7 +298,7 @@ test("production prioritizes workshops by hex, trades when short, and pauses qua
   const stock = next.report.stock;
   assert.deepEqual(stock.opening, { food: 0, wood: 1, stone: 0, tools: 0 });
   assert.deepEqual(stock.production, { food: 4, wood: 0, stone: 2, tools: 1 });
-  assert.deepEqual(stock.consumption, { food: 1, wood: 1, stone: 1, tools: 1 });
+  assert.deepEqual(stock.consumption, { food: 2, wood: 1, stone: 1, tools: 1 });
   for (const key of RESOURCE_KEYS) {
     assert.equal(stock.closing[key], next[key]);
     assert.equal(stock.closing[key], stock.opening[key] + stock.production[key] - stock.consumption[key] + stock.events[key]);
@@ -304,8 +309,8 @@ test("production prioritizes workshops by hex, trades when short, and pauses qua
   assert.equal(buildingStatus(winter, first), "Idle in winter");
   const thaw = end(winter).report.stock;
   assert.deepEqual(thaw.production, { food: 4, wood: 0, stone: 0, tools: 0 });
-  assert.deepEqual(thaw.consumption, { food: 2, wood: 2, stone: 0, tools: 1 });
-  const stocked = { ...state, food: 4 };
+  assert.deepEqual(thaw.consumption, { food: 4, wood: 4, stone: 0, tools: 1 });
+  const stocked = { ...state, food: 8 };
   assert.equal(buildingStatus(stocked, market), "Food reserve is sufficient");
   assert.equal(end(stocked).report.stock.consumption.tools, 0);
 });
@@ -321,6 +326,7 @@ test("a settlement can establish a township and survive the two winters on seed 
     const tile = site ?? buildingLocations(state, name).ids.find(id => id !== riverSite && id !== adjacentField);
     state = build(state, tile, name);
     assert.deepEqual(deserializeGame(serializeGame(state)), state);
+    return tile;
   };
   const gather = count => {
     for (let index = 0; index < count; index++) state = performAction(state, { type: "gather", tile: forest });
@@ -342,10 +348,14 @@ test("a settlement can establish a township and survive the two winters on seed 
   assert.match(buildingLocations(state, "market").reason, /already/);
   gather(2);
   state = end(state);
-  construct("quarry");
+  const spareQuarry = construct("quarry");
   gather(2);
   state = end(state);
-  construct("watermill", riverSite);
+  const mill = construct("watermill", riverSite);
+  assert.equal(isStaffed(state, mill), false);
+  state = performAction(state, { type: "staff", tile: spareQuarry, assigned: false });
+  state = performAction(state, { type: "staff", tile: mill, assigned: true });
+  assert.equal(isStaffed(state, mill), true);
   gather(1);
   state = end(state);
   construct("townHall");
@@ -360,7 +370,7 @@ test("a settlement can establish a township and survive the two winters on seed 
   state = end(state);
   assert.equal(state.outcome, "success");
   assert.equal(state.winterShortages, 0);
-  assert.deepEqual(state.report.stock.closing, { food: 18, wood: 11, stone: 5, tools: 1 });
+  assert.deepEqual(state.report.stock.closing, { food: 18, wood: 11, stone: 1, tools: 1 });
   assert.deepEqual(deserializeGame(serializeGame(state)), state);
 });
 
@@ -372,6 +382,7 @@ test("v1 winter saves keep their six current points and gain a ledger on the nex
   old.progress.workPoints = 6;
   delete old.progress.stone;
   delete old.progress.tools;
+  delete old.progress.assignments;
   delete old.progress.report.stock;
   const restored = deserializeGame(JSON.stringify(old));
   assert.equal(restored.workPoints, 6);

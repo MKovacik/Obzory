@@ -12,7 +12,7 @@ A newly built productive site gets one available worker if the settlement has ro
 
 | Building | Effect of assigning one worker |
 | --- | --- |
-| Field | Harvests 8 food in autumn, or 10 by a river, when sown. All fields are still sown in spring. An unattended crop is lost at the end of autumn. |
+| Field | Harvests 8 grain in open-ended play or 8 food in the two-winter challenge, rising to 10 by a river. Staffed fields in open-ended play deliver to reachable storage. Fields are sown in spring, and crops need a worker at the autumn harvest. |
 | Logging site | Harvests from a finite nearby stand for storage, or replants it. In the two-winter challenge, staff instead boost manual gathering within two hexes. |
 | Sawmill | In open-ended play, turns 2 delivered logs into 3 planks when the heating reserve is covered. |
 | Quarry | Produces 2 stone at the end of each season outside winter. |

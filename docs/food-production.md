@@ -1,8 +1,16 @@
 # Food production and winter reserves
 
-This proposal gives a settlement several ways to feed its households. Fields provide a harvest and grain for winter. Forests and waterways can supply meals between harvests. Workers move food along visible routes, and the City forecast explains whether a shortage comes from the source, transport, storage, labor, or fuel. [Living settlements and production chains](living-settlements.md)
+Fields, grain storage, and household cooking form the first playable food chain in open-ended Historical valleys. Later proposals add flour, bread, and supplemental food from forests and waterways. [Living settlements and production chains](living-settlements.md)
 
-## From field to bakery
+## Playable grain and meals
+
+1. Fields sown in spring produce grain at the end of autumn when staffed. Location and the existing watermill harvest bonus still affect yield. The forecast shows how much each field can harvest and where it can be delivered.
+2. The first home provides a pantry with room for 12 grain. A granary costs 3 work points and 4 planks and stores up to 20 grain. Fields need a route to a grain store. A harvest can use multiple reachable stores. Harvest that cannot be delivered or fit into reachable storage is lost. Workers carry sacks along the delivery paths shown by the plan.
+3. Use ready food for meals first, prioritizing homes that have no route to a grain store. Households then cook one stored grain into one meal when a delivery is possible. Winter still requires two meals per household. City shows accessible reserves and how much grain the cookery plan uses. The autumn confirmation forecasts how many winter meals are covered before incoming events. The season report records harvest, deliveries, loss, and cooking separately.
+
+Fresh open-ended valleys start with 9 ready food and 2 grain in the pantry. The emergency market can trade when reserves fall below four meals per household or when local deliveries cannot cover this season's meals. The delivery plan can send a batch to another reachable store or draw grain for meals from a different one to serve more deliveries. A stock loss can affect grain after ready food is exhausted. Reports show actual losses and preserve the original balances of older saves. The two-winter challenge keeps its introductory food rules. [Grain and household meals issue](https://github.com/MKovacik/Obzory/issues/49)
+
+## Proposed flour and bread chain
 
 **Field → granary → mill → bakery → households.** Each step should give the player a reason to consider where it belongs and who works there.
 

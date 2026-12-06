@@ -28,6 +28,9 @@
           <button type="button" class="resource" data-resource="food" aria-haspopup="dialog">
             <img class="resource-icon" alt="" hidden /><span>Food</span><strong id="food"></strong>
           </button>
+          <button type="button" class="resource" data-resource="grain" aria-haspopup="dialog" hidden>
+            <img class="resource-icon" alt="" hidden /><span>Grain</span><strong id="grain"></strong>
+          </button>
           <button type="button" class="resource" data-resource="wood" aria-haspopup="dialog">
             <img class="resource-icon" alt="" hidden /><span>Wood</span><strong id="wood"></strong>
           </button>
@@ -76,6 +79,7 @@
         <p id="tile-details" class="tile-details"></p>
         <p id="tile-effect"></p>
         <p id="tile-timber" class="tile-timber" hidden></p>
+        <p id="tile-grain" class="tile-grain" hidden></p>
         <p id="tile-building-status" class="tile-details" hidden></p>
         <div id="actions"></div>
       </section>
@@ -147,6 +151,7 @@
                 <tbody id="city-forecast-values"></tbody>
               </table>
             </div>
+            <div id="city-grain-forecast" class="city-grain-forecast" hidden></div>
             <p id="city-timber-forecast" class="city-timber-forecast" hidden></p>
           </section>
           <p id="city-goal" class="objective" hidden></p>

@@ -19,7 +19,7 @@ The City overview exposes the requirements for the next milestone. An earned sta
 ## First playable cycle
 
 1. Establish a village and build a well and market. Keep the existing quarry, workshop, mill, and market rules.
-2. Upgrade a house to House II in place. The house admits one additional household once the usual food and season conditions are met. Housing capacity and occupied households are shown separately in City. At most one household arrives at a time outside winter when housing is available and at least five food remains after meals.
+2. Upgrade a house to House II in place. The house admits one additional household once the usual food and season conditions are met. Housing capacity and occupied households are shown separately in City. At most one household arrives at a time outside winter when housing is available and at least five meals' worth of ready food or accessible grain remains after meals.
 3. Keep at least one winter fully supplied with food and heat. A previously supplied winter counts. Raise four households and have at least one House II before paying for Town Hall II.
 4. Upgrade the existing Town Hall. The settlement reaches City immediately and can build Masonry. The next work-point reset includes its added civic capacity.
 5. Build and staff Masonry. Verify the inputs and output in City before committing the season and check the same movements in the report.

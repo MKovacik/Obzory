@@ -8,7 +8,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import atlas from "./assets/kaykit/hexagons_medieval.png?inline";
 import { loadActivityModels } from "./activity-models.ts";
 import {
-  MAX_FOREST_TIMBER, forestTimber, timberAtYard, usesForestry,
+  MAX_FOREST_TIMBER, forestTimber, grainAtStore, grainStoreCapacity, timberAtYard, usesForestry, usesGrain,
   type Building, type BuildingType, type GameState,
 } from "./game.ts";
 import { MAP_SIZE, worldPosition, type Tile } from "./map.ts";
@@ -25,7 +25,7 @@ const buildings: Record<BuildingType, string> = {
 };
 const upgradedBuildings = { "house-2": "building_home_B_red", "townHall-2": "building_castle_blue" };
 const resources = {
-  "work-points": "wheelbarrow", food: "sack", wood: "resource_lumber", logs: "resource_lumber", planks: "pallet", stone: "resource_stone",
+  "work-points": "wheelbarrow", food: "sack", grain: "sack", wood: "resource_lumber", logs: "resource_lumber", planks: "pallet", stone: "resource_stone",
   tools: "crate_A_big", blocks: "fence_stone_straight", households: buildings.house,
 };
 
@@ -196,11 +196,13 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
   const scene = new Scene();
   const terrain = new Group();
   const woodland = new Group();
-  const yardStock = new Group();
+  const stockProps = new Group();
   const river = new Mesh(new BufferGeometry(), new MeshStandardMaterial({ vertexColors: true, roughness: .88 }));
   const settlement = new Group();
   const [characters, nature] = await Promise.all([people, scenery]);
-  const activity = characters && createMapActivity(characters.create, models.get("wheelbarrow")!, models.get("resource_lumber")!);
+  const activity = characters && createMapActivity(characters.create, models.get("wheelbarrow")!, {
+    logs: models.get("resource_lumber")!, grain: models.get("sack")!,
+  });
   if (activity) scene.add(activity.group);
   if (nature) scene.add(nature.group);
   const ghost = new Group();
@@ -223,7 +225,7 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
   let previousCandidates: readonly number[] | undefined;
   const daylight = new DirectionalLight(0xffefd8, 2.4);
   daylight.position.set(-25, 45, 28);
-  scene.add(terrain, woodland, river, settlement, yardStock, candidates, candidateFill, marker, activeOutline, ghost, daylight, new HemisphereLight(0xf1fffa, 0x596550, 1.9));
+  scene.add(terrain, woodland, river, settlement, stockProps, candidates, candidateFill, marker, activeOutline, ghost, daylight, new HemisphereLight(0xf1fffa, 0x596550, 1.9));
 
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 250);
   const focus = new Vector3();
@@ -233,7 +235,7 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
   let zoom = 13;
   let previousState: GameState | undefined;
   let woodlandAppearance = "";
-  let yardAppearance = "";
+  let stockAppearance = "";
   let pickable: { mesh: InstancedMesh; ids: number[] }[] = [];
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let drawRequested = false;
@@ -337,7 +339,7 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
     }
   }
 
-  function showForestry(state: GameState, newValley: boolean): void {
+  function showWoodland(state: GameState, newValley: boolean): void {
     const forests = state.valley.tiles.flatMap<Placement>((tile, id) => tile.terrain === "forest"
       ? [{ id, name: forestModel(state, id), angle: id % 6 * Math.PI / 3 }]
       : []);
@@ -347,22 +349,37 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
       place(woodland, forests, state);
       woodlandAppearance = forestAppearance;
     }
+  }
 
+  function showStock(state: GameState, newValley: boolean): void {
     const home = state.valley.start;
+    const buildings = Object.keys(state.buildings).map(Number);
     const yards = usesForestry(state)
-      ? [home, ...Object.keys(state.buildings).map(Number).filter(id => state.buildings[id].type === "timberYard")]
+      ? [home, ...buildings.filter(id => state.buildings[id].type === "timberYard")]
       : [];
-    const quantities = yards.map(id => [id, Math.min(3, Math.ceil(timberAtYard(state, id) / 4))] as const);
-    const appearance = quantities.join(";");
-    if (!newValley && yardAppearance === appearance) return;
-    yardAppearance = appearance;
-    clear(yardStock);
-    place(yardStock, quantities.flatMap(([id, count]) => {
+    const granaries = usesGrain(state) ? [home, ...buildings.filter(id => state.buildings[id].type === "granary")] : [];
+    const timber = yards.flatMap<Placement>(id => {
+      const count = Math.min(3, Math.ceil(timberAtYard(state, id) / 4));
       const spots: [number, number][] = id === home
         ? [[.66, -.36], [.68, .01], [.63, .41]]
         : [[-.30, .21], [0, .21], [.30, .21]];
       return spots.slice(0, count).map(offset => ({ id, name: "resource_lumber", offset, angle: Math.PI / 2, scale: id === home ? .47 : .74 }));
-    }), state);
+    });
+    const grain = granaries.flatMap<Placement>(id => {
+      const capacity = grainStoreCapacity(state, id);
+      if (!capacity) return [];
+      const count = Math.min(3, Math.ceil(3 * grainAtStore(state, id) / capacity));
+      const spots: [number, number][] = id === home
+        ? [[-.64, .19], [-.70, -.11], [-.60, -.42]]
+        : [[.63, .33], [.68, .01], [.63, -.32]];
+      return spots.slice(0, count).map((offset, index) => ({ id, name: "sack", offset, angle: index % 2 ? .4 : -.3, scale: 2.45 }));
+    });
+    const placements = [...timber, ...grain];
+    const appearance = placements.map(({ id, name }) => `${id}:${name}`).join(";");
+    if (!newValley && stockAppearance === appearance) return;
+    stockAppearance = appearance;
+    clear(stockProps);
+    place(stockProps, placements, state);
   }
 
   function show(state: GameState, selected: number, placement: PlacementPreview | null): void {
@@ -393,7 +410,10 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
       }
       place(terrain, placements, state);
     }
-    if (previousState !== state) showForestry(state, newMap);
+    if (previousState !== state) {
+      showWoodland(state, newMap);
+      showStock(state, newMap);
+    }
     if (previousState?.buildings !== state.buildings) {
       clear(settlement);
       place(settlement, Object.entries(state.buildings).map(([id, building]) => ({

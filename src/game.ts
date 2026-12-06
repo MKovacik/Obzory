@@ -4,18 +4,20 @@ import {
   timberAtYard, timberYardAccess, timberYardCapacity, usesForestry,
   type Forestry, type LoggingMode,
 } from "./forestry.ts";
+import { grainAtStore, grainStoreAccess, grainStoreCapacity, loseGrain, planGrain, usesGrain, type GrainReport } from "./grain.ts";
 import { borders, bridgeBanks, buildable, generateValley, neighbors, randomStep, riverBank, type Valley } from "./map.ts";
 
 export {
   MAX_FOREST_TIMBER, forestTimber, loggingMode, timberAtYard, timberCapacity, timberYardCapacity, usesForestry,
 } from "./forestry.ts";
 export type { LoggingMode } from "./forestry.ts";
+export { grainAtStore, grainCapacity, grainStoreCapacity, usesGrain } from "./grain.ts";
 
 export const SEASONS = ["spring", "summer", "autumn", "winter"] as const;
 export type Season = typeof SEASONS[number];
 export type GameMode = "open-ended" | "scenario";
 export const VILLAGE_GOAL = { households: 2, food: 4, wood: 4 } as const;
-export const RESOURCE_KEYS = ["food", "wood", "logs", "planks", "stone", "tools", "blocks"] as const;
+export const RESOURCE_KEYS = ["food", "grain", "wood", "logs", "planks", "stone", "tools", "blocks"] as const;
 export type Resource = typeof RESOURCE_KEYS[number];
 export type Stock = Record<Resource, number>;
 const FIELD_YIELD = { meadow: 8, riverside: 10 };
@@ -83,6 +85,7 @@ export interface Building {
 export interface DrawnEvent {
   id: string;
   food: number;
+  grain?: number;
   wood: number;
   pending: boolean;
   responded: boolean;
@@ -106,6 +109,7 @@ export interface SeasonReport {
   woodUsed: number;
   woodNeeded: number;
   arrivals: number;
+  grain: GrainReport | null;
   stock: SeasonStock | null;
 }
 
@@ -116,6 +120,7 @@ export interface GameState extends Stock {
   buildings: Record<number, Building>;
   assignments: Record<number, true>;
   forestry: Forestry;
+  grainStores: Record<number, number>;
   year: number;
   season: Season;
   workPoints: number;
@@ -130,11 +135,13 @@ export interface GameState extends Stock {
 export function createInitialGameState(seed = 1, mode: GameMode = "scenario"): GameState {
   const valley = generateValley(seed);
   const forestry = usesForestry({ mode });
+  const grain = usesGrain({ mode }) ? 2 : 0;
   const logs = forestry ? 4 : 0;
   return {
     mode, seed, valley, buildings: { [valley.start]: { type: "house", sown: false } },
     assignments: {}, forestry: initialForestry(valley.start, logs),
-    year: 1, season: "spring", workPoints: 6, food: 11, wood: forestry ? 0 : 13,
+    grainStores: grain ? { [valley.start]: grain } : {},
+    year: 1, season: "spring", workPoints: 6, food: 11 - grain, grain, wood: forestry ? 0 : 13,
     logs, planks: forestry ? 9 : 0, stone: 0, tools: 0, blocks: 0, households: 1,
     winterShortages: 0, rng: (seed ^ 0x9e3779b9) >>> 0, events: [], report: null, outcome: null,
   };
@@ -250,10 +257,11 @@ function adjacentFields(state: GameState, tile: number): number[] {
 
 function watermillBenefit(state: GameState, tile: number, existing: boolean): string {
   const fields = adjacentFields(state, tile);
-  if (!fields.length) return BUILDINGS.watermill.description;
+  const crop = usesGrain(state) ? "grain" : "food";
+  if (!fields.length) return usesGrain(state) ? "A staffed watermill adds 2 grain at harvest per adjacent staffed field." : BUILDINGS.watermill.description;
   if (existing) {
     const coverage = fields.length === 1 ? "1 adjacent field" : `${fields.length} adjacent fields`;
-    return `Can serve ${coverage}. A staffed mill adds ${MILL_FOOD} food once per staffed field at harvest.`;
+    return `Can serve ${coverage}. A staffed mill adds ${MILL_FOOD} ${crop} once per staffed field at harvest.`;
   }
   const additional = fields.filter(id => supplyingMill(state, id) === undefined);
   if (!additional.length) return fields.every(id => isStaffed(state, id))
@@ -263,16 +271,22 @@ function watermillBenefit(state: GameState, tile: number, existing: boolean): st
   const fullYield = additional.length * MILL_FOOD;
   const canProduce = hasFreeWorker(state) && additional.every(id => isStaffed(state, id));
   const effect = canProduce ? "Adds" : "With workers at the mill and fields, can add";
-  if (autumn === 0) return `${effect} ${fullYield} food to the autumn harvest after the next spring sowing.`;
-  const benefit = `${effect} ${autumn} food to this autumn's harvest.`;
+  if (autumn === 0) return `${effect} ${fullYield} ${crop} to the autumn harvest after the next spring sowing.`;
+  const benefit = `${effect} ${autumn} ${crop} to this autumn's harvest.`;
   if (autumn === fullYield) return benefit;
-  const future = canProduce ? `it adds ${fullYield} food at harvest` : `the potential bonus is ${fullYield} food`;
+  const future = canProduce ? `it adds ${fullYield} ${crop} at harvest` : `the potential bonus is ${fullYield} ${crop}`;
   return `${benefit} After the next spring sowing, ${future}.`;
 }
 
 export function buildingBenefit(state: GameState, building: BuildingType, tile?: number, existing?: Building): string {
   if (building === "logging" && usesForestry(state)) return "A worker delivers up to 3 logs per season from an adjacent stand or replants it. Needs a path to storage for deliveries.";
   if (building === "workshop" && usesForestry(state)) return "A staffed workshop turns 1 plank and 1 stone into 1 tool outside winter. Flexible wood can substitute for the plank.";
+  if (usesGrain(state)) {
+    if (building === "granary") return "Stores up to 20 grain from reachable fields. Households can cook meals from stores they can reach.";
+    if (building === "market") return "A staffed market trades 1 tool for 4 ready food when reserves fall below 4 meals per household or deliveries leave meals uncovered.";
+    if (tile === undefined && building === "field") return "A staffed field sown in spring yields 8 grain in autumn, or 10 by a river, for delivery to a reachable store.";
+    if (tile === undefined && building === "watermill") return "A staffed mill adds 2 grain per adjacent staffed field at harvest. Build beside the river and a field.";
+  }
   if (!existing && (building === "granary" || building === "well") && hasBuilding(state, building)) {
     return building === "granary" ? "Your granary already prevents harvest storage loss." : "Your well already reduces drought losses.";
   }
@@ -289,7 +303,7 @@ export function buildingBenefit(state: GameState, building: BuildingType, tile?:
   const fullYield = fieldBaseYield(state, tile) + bonus;
   const effect = (existing ? isStaffed(state, tile) : hasFreeWorker(state)) ? "Yields" : "With a worker, could yield";
   const millEffect = existing && bonus ? `, including ${bonus} from a staffed mill` : "";
-  return `${effect} ${fullYield} food ${timing}${millEffect}.`;
+  return `${effect} ${fullYield} ${usesGrain(state) ? "grain" : "food"} ${timing}${millEffect}.`;
 }
 
 function timberGain(state: GameState, tile: number): number {
@@ -351,6 +365,7 @@ export function buildingTerrainRestriction(state: Pick<GameState, "valley" | "bu
 export const EAST_BANK_RESTRICTION = "Build a bridge to reach the east bank.";
 export const SAWMILL_YARD_RESTRICTION = "A sawmill needs a walking route to a timber yard.";
 export const LOGGING_YARD_RESTRICTION = "A logging site needs a nearby stand with a walking route to a timber yard.";
+export const FIELD_STORE_RESTRICTION = "A field needs a walking route to a grain store.";
 
 export function requiresBridge(state: Pick<GameState, "valley" | "buildings">, tile: number): boolean {
   return riverBank(state.valley.tiles, tile) === "east" && !hasBuilding(state, "bridge");
@@ -363,7 +378,9 @@ export function isBridgeLanding(state: Pick<GameState, "valley" | "buildings">, 
 
 export function buildingSiteChecker(state: GameState, building: BuildingType): (tile: number) => string | undefined {
   const forestrySite = usesForestry(state) && (building === "logging" || building === "sawmill");
+  const grainField = usesGrain(state) && building === "field";
   let yardAccess: ReturnType<typeof timberYardAccess> | undefined;
+  let grainAccess: ReturnType<typeof grainStoreAccess> | undefined;
   return tile => {
     if (state.buildings[tile]) return building === "bridge" ? "Choose an empty river hex." : "Choose an empty meadow tile.";
     if (building !== "bridge") {
@@ -377,6 +394,7 @@ export function buildingSiteChecker(state: GameState, building: BuildingType): (
       if (building === "sawmill" && !yardAccess.reaches(tile)) return SAWMILL_YARD_RESTRICTION;
       if (building === "logging" && !yardAccess.reachesForestBeside(tile)) return LOGGING_YARD_RESTRICTION;
     }
+    if (grainField && !(grainAccess ??= grainStoreAccess(state)).has(tile)) return FIELD_STORE_RESTRICTION;
   };
 }
 
@@ -464,12 +482,13 @@ export function previewAction(state: GameState, action: Action): ActionPreview {
   return preview;
 }
 
-function applyEffect(state: GameState, effect: Effect): Pick<DrawnEvent, "food" | "wood"> {
+function applyEffect(state: GameState, effect: Effect): Pick<DrawnEvent, "food" | "wood" | "grain"> {
   const food = Math.max(0, state.food + Math.min(effect.food ?? 0, Number.MAX_SAFE_INTEGER - state.food));
   const wood = Math.max(0, state.wood + Math.min(effect.wood ?? 0, Number.MAX_SAFE_INTEGER - state.wood));
   const change = { food: food - state.food, wood: wood - state.wood };
+  const grainLoss = loseGrain(state, Math.max(0, change.food - (effect.food ?? 0)));
   Object.assign(state, { food, wood });
-  return change;
+  return grainLoss ? { ...change, grain: -grainLoss } : change;
 }
 
 function drawEvents(state: GameState): DrawnEvent[] {
@@ -479,7 +498,7 @@ function drawEvents(state: GameState): DrawnEvent[] {
     riversideField: buildings.some(([id, building]) => building.type === "field" && borders(state.valley.tiles, Number(id), "river")),
     hasWell: buildings.some(([, building]) => building.type === "well"),
     hasLoggingSite: buildings.some(([id, building]) => building.type === "logging" && isStaffed(state, Number(id))),
-    food: state.food,
+    food: state.food || state.grain,
   };
   const draws = [];
   for (const favorable of [true, false]) {
@@ -503,11 +522,11 @@ function drawEvents(state: GameState): DrawnEvent[] {
 }
 
 function emptyStock(): Stock {
-  return { food: 0, wood: 0, logs: 0, planks: 0, stone: 0, tools: 0, blocks: 0 };
+  return { food: 0, grain: 0, wood: 0, logs: 0, planks: 0, stone: 0, tools: 0, blocks: 0 };
 }
 
-function stockOf({ food, wood, logs, planks, stone, tools, blocks }: GameState): Stock {
-  return { food, wood, logs, planks, stone, tools, blocks };
+function stockOf({ food, grain, wood, logs, planks, stone, tools, blocks }: GameState): Stock {
+  return { food, grain, wood, logs, planks, stone, tools, blocks };
 }
 
 export function forecastSeason(state: GameState) {
@@ -563,18 +582,33 @@ export function forecastSeason(state: GameState) {
 
   const sownFields = state.season === "autumn"
     ? entries.filter(([, building]) => building.type === "field" && building.sown).map(([id]) => Number(id)) : [];
-  for (const tile of sownFields) {
-    if (!isStaffed(state, tile)) continue;
-    record(tile, { food: fieldBaseYield(state, tile) });
-    const mill = supplyingMill(state, tile);
-    if (mill !== undefined) record(mill, { food: MILL_FOOD });
+  const fields = sownFields.filter(tile => isStaffed(state, tile)).map(tile => ({
+    tile, base: fieldBaseYield(state, tile), mill: supplyingMill(state, tile),
+  }));
+  const { grain, prepareMeals } = planGrain(state, fields.map(({ tile, base, mill }) => ({
+    field: tile, amount: base + (mill === undefined ? 0 : MILL_FOOD),
+  })));
+  for (const { tile, base, mill } of fields) {
+    if (usesGrain(state)) {
+      const { delivered } = grain.harvests[tile];
+      record(tile, { grain: Math.min(base, delivered) });
+      if (mill !== undefined) record(mill, { grain: Math.max(0, delivered - base) });
+    } else {
+      record(tile, { food: base });
+      if (mill !== undefined) record(mill, { food: MILL_FOOD });
+    }
   }
   const harvest = production.food;
   const storageLoss = harvest && !hasBuilding(state, "granary")
     ? Math.min(MAX_HARVEST_STORAGE_LOSS, Math.ceil(harvest / FOOD_PER_STORAGE_LOSS)) : 0;
   consumption.food = storageLoss;
 
-  const marketNeedsFood = available("food") < MARKET_TRADE.reservePerHousehold * state.households;
+  const mealsPerHousehold = winter ? 2 : 1;
+  const foodNeeded = state.households * mealsPerHousehold;
+  const readyBeforeTrade = Math.min(available("food"), foodNeeded);
+  const mealsBeforeTrade = prepareMeals(readyBeforeTrade, mealsPerHousehold);
+  const marketNeedsFood = available("food") + grain.reachableBeforeMeals < MARKET_TRADE.reservePerHousehold * state.households
+    || readyBeforeTrade + mealsBeforeTrade.cooked < foodNeeded;
   if (marketNeedsFood && available("tools") >= MARKET_TRADE.tools) {
     const market = entries.find(([id, building]) => building.type === "market" && isStaffed(state, Number(id)));
     if (market) record(Number(market[0]), { food: MARKET_TRADE.food }, { tools: MARKET_TRADE.tools });
@@ -590,16 +624,19 @@ export function forecastSeason(state: GameState) {
     }
   }
 
-  const foodNeeded = state.households * (winter ? 2 : 1);
-  const foodUsed = Math.min(available("food"), foodNeeded);
+  const readyFoodUsed = Math.min(available("food"), foodNeeded);
+  const meals = readyBeforeTrade === readyFoodUsed ? mealsBeforeTrade : prepareMeals(readyFoodUsed, mealsPerHousehold);
+  meals.cook();
+  const foodUsed = readyFoodUsed + grain.cooked;
   const reserveUsed = Math.min(available("wood"), woodNeeded - timber.logsUsed);
   const woodUsed = timber.logsUsed + reserveUsed;
-  consumption.food += foodUsed;
+  consumption.food += readyFoodUsed;
+  consumption.grain += grain.cooked;
   consumption.wood += reserveUsed;
   consumption.logs += timber.logsUsed;
   const closing = emptyStock();
   for (const key of RESOURCE_KEYS) closing[key] = available(key);
-  return { opening, production, consumption, closing, byBuilding, sownFields, harvest, storageLoss, marketNeedsFood, timber,
+  return { opening, production, consumption, closing, byBuilding, sownFields, harvest, storageLoss, marketNeedsFood, timber, grain,
     foodUsed, foodNeeded, woodUsed, woodNeeded };
 }
 
@@ -609,7 +646,14 @@ export function buildingStatus(state: GameState, tile: number, forecast?: Return
   switch (building?.type) {
     case "bridge": return "East bank open for construction";
     case "house": return `${houseCapacity(building)} household capacity`;
-    case "field": return building.sown ? "Sown for autumn" : "Awaiting spring sowing";
+    case "field": {
+      if (usesGrain(state) && state.season === "autumn" && building.sown) {
+        const harvest = (forecast ?? forecastSeason(state)).grain.harvests[tile];
+        if (harvest?.reason) return harvest.reason;
+        if (harvest) return `Ready to deliver ${harvest.delivered} grain`;
+      }
+      return building.sown ? "Sown for autumn" : "Awaiting spring sowing";
+    }
     case "logging": {
       if (!usesForestry(state)) return "Adds 1 wood to manual gathering within 2 hexes";
       const job = (forecast ?? forecastSeason(state)).timber.jobs[tile];
@@ -620,7 +664,8 @@ export function buildingStatus(state: GameState, tile: number, forecast?: Return
       const job = (forecast ?? forecastSeason(state)).timber.jobs[tile];
       return job?.reason ?? `Ready to cut ${job.logs} logs into ${job.planks} planks`;
     }
-    case "granary": return "Ready to protect the next harvest";
+    case "granary": return usesGrain(state) ? `${grainAtStore(state, tile)} / ${grainStoreCapacity(state, tile)} grain in storage`
+      : "Ready to protect the next harvest";
     case "well": return "Ready to protect against summer drought";
     case "quarry": return state.season === "winter" ? "Idle in winter" : `Produces ${QUARRY_STONE} stone at season end`;
     case "watermill": {
@@ -658,16 +703,18 @@ export function buildingStatus(state: GameState, tile: number, forecast?: Return
   }
 }
 
-function advanceSeason(state: GameState): GameState {
-  const { opening, production, consumption, closing, sownFields, harvest, storageLoss, foodUsed, foodNeeded, woodUsed, woodNeeded, timber } = forecastSeason(state);
+function advanceSeason(state: GameState, beforeEvents?: (next: Readonly<GameState>) => void): GameState {
+  const { opening, production, consumption, closing, sownFields, harvest, storageLoss, foodUsed, foodNeeded, woodUsed, woodNeeded, timber, grain } = forecastSeason(state);
   const buildings = { ...state.buildings };
   for (const id of sownFields) buildings[id] = { ...buildings[id], sown: false };
   const winter = state.season === "winter";
-  const arrivals = !winter && housingCapacity(state) > state.households && closing.food >= 5 ? 1 : 0;
+  const arrivals = !winter && housingCapacity(state) > state.households && closing.food + grain.reachableAfterMeals >= 5 ? 1 : 0;
   const households = state.households + arrivals;
   const shortage = winter && (foodUsed < foodNeeded || woodUsed < woodNeeded);
   const winterShortages = state.winterShortages + Number(shortage && state.year < Number.MAX_SAFE_INTEGER);
-  const next: GameState = { ...state, ...closing, buildings, households, winterShortages, events: [], forestry: timber.forestry };
+  const next: GameState = {
+    ...state, ...closing, buildings, households, winterShortages, events: [], forestry: timber.forestry, grainStores: grain.stores,
+  };
 
   if (state.mode === "scenario" && winter && state.year === 2) {
     const meetsGoal = !winterShortages && households >= VILLAGE_GOAL.households
@@ -683,25 +730,29 @@ function advanceSeason(state: GameState): GameState {
         if (building.type === "field") buildings[Number(id)] = { ...building, sown: true };
       }
     }
+    beforeEvents?.(next);
     next.events = drawEvents(next);
   }
 
   const events = emptyStock();
   for (const event of next.events) {
     events.food += event.food;
+    events.grain += event.grain ?? 0;
     events.wood += event.wood;
   }
   next.report = {
     season: state.season, year: state.year, harvest, storageLoss, foodUsed, foodNeeded, woodUsed, woodNeeded, arrivals,
+    grain: usesGrain(state) ? { harvested: grain.harvested, delivered: grain.delivered, lost: grain.lost, cooked: grain.cooked } : null,
     stock: { opening, production, consumption, events, closing: stockOf(next) },
   };
   return next;
 }
 
-export function performAction(state: GameState, action: Action): GameState {
+/** On a season change, the observer sees the incoming season before new events affect its stocks. */
+export function performAction(state: GameState, action: Action, beforeEvents?: (next: Readonly<GameState>) => void): GameState {
   const { reason, work, wood, planks = 0, flexibleWood = wood, stone, tools } = previewAction(state, action);
   if (reason) return state;
-  if (action.type === "end") return advanceSeason(state);
+  if (action.type === "end") return advanceSeason(state, beforeEvents);
   if (action.type === "set-logging") {
     const modes = { ...state.forestry.modes };
     if (action.mode === "replant") modes[action.tile] = action.mode;
@@ -744,5 +795,5 @@ export function performAction(state: GameState, action: Action): GameState {
     applyEffect(next, card.response!.effect);
     next.events = state.events.map(event => event.id === action.id ? { ...event, pending: false, responded: true } : event);
   }
-  return next.workPoints === 0 ? advanceSeason(next) : next;
+  return next.workPoints === 0 ? advanceSeason(next, beforeEvents) : next;
 }

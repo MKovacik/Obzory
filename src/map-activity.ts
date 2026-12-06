@@ -1,9 +1,9 @@
-import { CircleGeometry, Group, Mesh, MeshBasicMaterial, type AnimationMixer } from "three";
-import { activityRoutes, type ActivityRole, type ActivityRoute } from "./activity-routes.ts";
+import { CircleGeometry, Group, Mesh, MeshBasicMaterial, type AnimationMixer, type Object3D } from "three";
+import { activityRoutes, type ActivityCargo, type ActivityRole, type ActivityRoute } from "./activity-routes.ts";
 import type { GameState } from "./game.ts";
 
 type ActorModel = { object: Group; mixer: AnimationMixer };
-type ActorAppearance = ActorModel & { load?: Mesh };
+type ActorAppearance = ActorModel & { loads: { cargo: ActivityCargo; object: Object3D }[] };
 type Actor = ActorAppearance & {
   cargo: ActivityRoute["cargo"];
   points: ActivityRoute["points"];
@@ -22,7 +22,7 @@ function sameRoute(a: ActivityRoute, b: ActivityRoute): boolean {
     && a.points.every(([x, z, y], index) => x === b.points[index][0] && z === b.points[index][1] && y === b.points[index][2]);
 }
 
-export function createMapActivity(create: (role: ActivityRole) => ActorModel, wheelbarrow: Mesh, lumber?: Mesh) {
+export function createMapActivity(create: (role: ActivityRole) => ActorModel, wheelbarrow: Mesh, cargoModels: Partial<Record<ActivityCargo, Mesh>> = {}) {
   const group = new Group();
   const actors: Actor[] = [];
   const shadowGeometry = new CircleGeometry(.13, 10).rotateX(-Math.PI / 2);
@@ -33,20 +33,31 @@ export function createMapActivity(create: (role: ActivityRole) => ActorModel, wh
   function modelFor(role: ActivityRole, index: number): ActorAppearance {
     const pool = models.get(role) ?? [];
     if (pool[index]) return pool[index];
-    const model: ActorAppearance = create(role);
+    const model: ActorAppearance = { ...create(role), loads: [] };
     const shadow = new Mesh(shadowGeometry, shadowMaterial);
     shadow.position.y = .012;
     model.object.add(shadow);
     if (role === "hauler") {
       const cart = wheelbarrow.clone();
       cart.position.z = .39;
-      if (lumber) {
-        const load = lumber.clone();
+      if (cargoModels.logs) {
+        const load = cargoModels.logs.clone();
         load.scale.setScalar(.32);
         load.rotation.y = Math.PI / 2;
         load.position.set(0, .11, .047);
         cart.add(load);
-        model.load = load;
+        model.loads.push({ cargo: "logs", object: load });
+      }
+      if (cargoModels.grain) {
+        const sacks = new Group();
+        for (const x of [-.043, .048]) {
+          const sack = cargoModels.grain.clone();
+          sack.position.set(x, .115, x < 0 ? .035 : .09);
+          sack.rotation.y = x < 0 ? -.32 : .26;
+          sacks.add(sack);
+        }
+        cart.add(sacks);
+        model.loads.push({ cargo: "grain", object: sacks });
       }
       model.object.add(cart);
     }
@@ -60,7 +71,7 @@ export function createMapActivity(create: (role: ActivityRole) => ActorModel, wh
     const phase = actor.elapsed % (2 * oneWay);
     const outbound = phase < oneWay;
     const time = Math.min(outbound ? phase : phase - oneWay, actor.walkTime);
-    if (actor.load) actor.load.visible = actor.cargo === "logs" && outbound && time < actor.walkTime;
+    for (const { cargo, object } of actor.loads) object.visible = actor.cargo === cargo && outbound && time < actor.walkTime;
     const distance = actor.runLength * (outbound ? time : actor.walkTime - time) / actor.walkTime;
     const end = actor.distances.findIndex(cumulative => cumulative >= distance);
     const index = end >= 1 ? end : end === -1 ? actor.points.length - 1 : 1;

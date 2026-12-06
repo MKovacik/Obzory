@@ -1,0 +1,33 @@
+src/main.ts
+  s_8fce1bb0025429::t_a32331f247abb4 487
+  s_8fce1bb0025429::t_e15bcb7582a8d7 33-34,63,245-365,401,404,437,468-472,482-486,488-492,508,969-970
+docs/settlement-workforce.md
+  s_8fce1bb0025429::t_8f5e18cdb67de9 7-9
+src/style.css
+  s_8fce1bb0025429::t_f48aef2975bae0 376
+  s_8fce1bb0025429::t_a32331f247abb4 344-346,350-375,437,519-520
+test/staffing.test.mjs
+  s_8fce1bb0025429::t_4a38b44e8995ca 68,73
+  s_8fce1bb0025429::t_4715e66adec79d 7,38-67,69-72,74-100
+  s_8fce1bb0025429::t_a0a022dd024977 101
+src/game.ts
+  s_8fce1bb0025429::t_cdf161d3650767 106,277-286,492,494-497
+index.html
+  s_8fce1bb0025429::t_e15bcb7582a8d7 146-168
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3aa5099ffaf603cddb85bd9519a51ae289618f48",
+  "prompts": {},
+  "sessions": {
+    "s_8fce1bb0025429": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2464f-339d-7d51-b0b1-254417277f4e",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Michal Kovacik <michal.kovacik@telekom.com>"
+    }
+  }
+}

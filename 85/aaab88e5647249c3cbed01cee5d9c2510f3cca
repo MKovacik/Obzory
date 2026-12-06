@@ -1,0 +1,95 @@
+docs/settlement-economy.md
+  s_8fce1bb0025429::t_0d716d181c5aeb 3,27
+  s_8fce1bb0025429::t_863f1f3259a0db 28-29
+src/assets/kaykit/pallet.gltf
+  s_8fce1bb0025429::t_056f01a8a6f0c6 1
+index.html
+  s_8fce1bb0025429::t_e1701419b61e88 24
+  s_8fce1bb0025429::t_ff782b7e3ecc23 34-39,78,150
+docs/living-settlements.md
+  s_8fce1bb0025429::t_0d716d181c5aeb 7-9
+docs/timber-production.md
+  s_8fce1bb0025429::t_863f1f3259a0db 3,11-12
+  s_8fce1bb0025429::t_8c1d7bd7c04f34 17-18
+  s_8fce1bb0025429::t_0fa52b4ca6a251 1-2,4-10,13-16,19-31
+src/main.ts
+  s_8fce1bb0025429::t_2cda600749c9c0 2-5,52-53,62,72-73,94-106,109
+  s_8fce1bb0025429::t_d324c8ff3eb441 107-108,144-148,150-153,158-159,205,208,210,259-261,313
+  s_8fce1bb0025429::t_4d76ec7b39a95f 63,767,775,786,821,826,850,874-876,888,897-908,914,916-918,921
+  s_8fce1bb0025429::t_2373bd2e271fb1 110,442,449,464,467,472,536-579,613,615,619,622,624,656-662,681-682
+  s_8fce1bb0025429::t_dd02bf327cae6f 470,649,911,1109-1110,1121-1125
+  s_8fce1bb0025429::t_e1701419b61e88 206-207,209,465-466,468,471,499,957-958,974,980,996-997,1051-1053,1104,1106-1108,1127,1129,1144-1148,1207-1209
+  s_8fce1bb0025429::t_139a96cddc2364 203,469,927-928
+  s_8fce1bb0025429::t_bf2242f65cc87d 111
+src/activity-routes.ts
+  s_8fce1bb0025429::t_f01b859783ecb1 1,6,67-91,93-96,137-138,151-153,171-176,178,190,192-196
+  s_8fce1bb0025429::t_9f765762c9e206 92
+src/game.ts
+  s_8fce1bb0025429::t_b913be9fe7ae01 2-5,8-12,17,37-38,49,117,131-132,135-137,147,155-156,273-274,309-311,318,373-377,396,402-407,420-425
+  s_8fce1bb0025429::t_23293a75e0776d 382,384,426,489,492-493,503,527-531,540-541,543,578-579,581-582,585,596-605,621-622,645,653,685,688-693,704-707,717-724
+  s_8fce1bb0025429::t_eef8e1d41be08a 504-505
+src/assets/kaykit/fence_wood_straight.gltf
+  s_8fce1bb0025429::t_056f01a8a6f0c6 1
+src/save.ts
+  s_8fce1bb0025429::t_f14d8d1e84e472 7,10,53,56-59,61-62,65,67-71,80-121,131,133-135,137,140,160,165,167-168,179-180,183,205-207,222
+src/assets/kaykit/trees_B_cut.gltf
+  s_8fce1bb0025429::t_056f01a8a6f0c6 1
+src/style.css
+  s_8fce1bb0025429::t_32c475dd979a4f 603
+  s_8fce1bb0025429::t_78c6f42cbc1152 124-125,299-313,429,435-437,439-440,482,499,594-595,600,602,604,617-618
+src/map-activity.ts
+  s_8fce1bb0025429::t_9f765762c9e206 6-8,21,25,30,33,36,43-50,63,88,98
+src/assets/kaykit/trees_A_cut.gltf
+  s_8fce1bb0025429::t_056f01a8a6f0c6 1
+test/staffing.test.mjs
+  s_8fce1bb0025429::t_e8c14285ade103 53,168,182,211
+test/growth.test.mjs
+  s_8fce1bb0025429::t_1fedf3d56e3608 32-35,54,59-62,201,208
+docs/settlement-workforce.md
+  s_8fce1bb0025429::t_0d716d181c5aeb 16-17,36
+docs/game-design.md
+  s_8fce1bb0025429::t_0d716d181c5aeb 17,19
+docs/architecture.md
+  s_8fce1bb0025429::t_0d716d181c5aeb 23
+src/forestry.ts
+  s_8fce1bb0025429::t_44aa042d86ca91 151,250
+  s_8fce1bb0025429::t_32fc29236c9e30 168,170,173,175-184
+  s_8fce1bb0025429::t_00537a4efbf46f 113,119,134-135,139,171-172,174
+  s_8fce1bb0025429::t_dfd1b5272884ba 1-112,114-118,120-133,136-138,140-150,152-167,169,185-249,251
+docs/README.md
+  s_8fce1bb0025429::t_0fa52b4ca6a251 5
+src/assets/kaykit/trees_B_small.gltf
+  s_8fce1bb0025429::t_056f01a8a6f0c6 1
+test/forestry.test.mjs
+  s_8fce1bb0025429::t_33d986dff0194e 1-110,124-151
+  s_8fce1bb0025429::t_9bec97db835b5b 111-123
+src/preview.ts
+  s_8fce1bb0025429::t_75ccf153d01759 10,12-13,20,24,28,41-61,63-66,192,198-199,203,226,235-236,312,328-329,331,340-367,369,371,383,391,396
+  s_8fce1bb0025429::t_9f765762c9e206 11,62,405
+src/assets/kaykit/tent.gltf
+  s_8fce1bb0025429::t_056f01a8a6f0c6 1
+src/assets/kaykit/trees_A_small.gltf
+  s_8fce1bb0025429::t_056f01a8a6f0c6 1
+docs/settlement-growth.md
+  s_8fce1bb0025429::t_fff242194207d6 39-44
+test/game.test.mjs
+  s_8fce1bb0025429::t_fc9878c492b07d 105,368-370,380-381,442
+test/activity-routes.test.mjs
+  s_8fce1bb0025429::t_20704c718ae5c3 60-73,231-285
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "85aaab88e5647249c3cbed01cee5d9c2510f3cca",
+  "prompts": {},
+  "sessions": {
+    "s_8fce1bb0025429": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2464f-339d-7d51-b0b1-254417277f4e",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Michal Kovacik <michal.kovacik@telekom.com>"
+    }
+  }
+}

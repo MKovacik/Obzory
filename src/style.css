@@ -341,10 +341,39 @@ dialog::backdrop { background: #16282299; }
 .confirm-forecast.warning { color: var(--loss); border-color: var(--loss); }
 #report-dialog { width: min(46rem, calc(100vw - 1.5rem)); }
 #city-dialog { width: min(49rem, calc(100vw - 1.5rem)); }
-.stock-report h3, #city-dialog h3 {
+#move-worker-dialog { width: min(40rem, calc(100vw - 1.5rem)); }
+#move-worker-dialog::backdrop { background: #101e19a6; }
+.stock-report h3, #city-dialog h3, #move-worker-dialog h3 {
   margin: 0 0 .45rem;
   font: normal 1.25rem / 1.2 Palatino, 'Palatino Linotype', Georgia, serif;
 }
+#move-worker-picker { margin-block: .6rem .9rem; }
+#move-worker-origin { margin: 0 0 .65rem; color: var(--muted); }
+#move-worker-picker label { display: block; margin-bottom: .28rem; }
+#move-worker-destination {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .5rem .65rem;
+  border: 1px solid var(--line);
+  border-radius: .25rem;
+  font: inherit;
+  color: inherit;
+  background: var(--surface-raised);
+}
+.move-worker-preview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  background: #1c2f26;
+}
+.move-worker-site { padding: .65rem; }
+.move-worker-site + .move-worker-site { border-inline-start: 1px solid var(--line); }
+.move-worker-site dl { display: grid; grid-template-columns: auto 1fr; gap: .45rem .6rem; margin: 0; font-size: .86rem; }
+.move-worker-site :is(dt, dd) { margin: 0; }
+.move-worker-site dt { color: var(--amber); }
+.move-worker-site p { margin: 0; color: var(--muted); }
+.move-worker-site .move-worker-production { color: inherit; margin-bottom: .14rem; }
+#move-worker-reserves { color: var(--muted); }
 .city-facts, .city-stock, .stock-gains {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -405,7 +434,7 @@ dialog::backdrop { background: #16282299; }
 .city-building-production { color: var(--gain); }
 .city-building-delta { color: var(--amber); font-weight: 650; }
 .city-building-controls { display: flex; flex-direction: column; justify-self: end; gap: .3rem; }
-.city-worker-action.assign-worker:not(:disabled) { color: var(--amber); border-color: var(--amber); }
+.city-worker-action:is(.assign-worker:not(:disabled), .move-worker) { color: var(--amber); border-color: var(--amber); }
 .city-buildings button { font-size: .82rem; padding-inline: .55rem; }
 .stock-report {
   margin: .55rem 0 1.1rem;
@@ -487,6 +516,8 @@ dialog::backdrop { background: #16282299; }
 }
 
 @media (max-width: 36rem) {
+  .move-worker-preview { grid-template-columns: 1fr; }
+  .move-worker-site + .move-worker-site { border-inline-start: 0; border-block-start: 1px solid var(--line); }
   .city-buildings li { grid-template-columns: minmax(0, 1fr); gap: .35rem; }
   .city-buildings li:has(img) { grid-template-columns: 2.45rem minmax(0, 1fr); }
   .city-building-site { display: block; margin-inline-start: 0; }

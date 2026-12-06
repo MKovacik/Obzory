@@ -30,6 +30,8 @@ const canvas = element<HTMLCanvasElement>("preview-canvas");
 const previewError = element("preview-error");
 const dialog = element<HTMLDialogElement>("confirm");
 const cityDialog = element<HTMLDialogElement>("city-dialog");
+const moveWorkerDialog = element<HTMLDialogElement>("move-worker-dialog");
+const moveWorkerDestination = element<HTMLSelectElement>("move-worker-destination");
 const reportDialog = element<HTMLDialogElement>("report-dialog");
 const menuDialog = element<HTMLDialogElement>("menu-dialog");
 const resourceDialog = element<HTMLDialogElement>("resource-dialog");
@@ -58,6 +60,7 @@ let placement: { building: BuildingType; eligible: number[]; focused: number | n
 let justBuilt: number | null = null;
 let view: Awaited<ReturnType<typeof mountPreview>> | undefined;
 let confirmed: (() => void) | undefined;
+let workerMove: { from: number; completed: boolean } | undefined;
 
 interface StaffingChange {
   tile: number;
@@ -239,6 +242,127 @@ function stockAmounts(stock: Partial<Stock>, showSign = false): string[] {
   });
 }
 
+function productionFlow(forecast: ReturnType<typeof forecastSeason> | undefined, id: number): string {
+  const output = forecast?.byBuilding[id];
+  if (!output) return "";
+  const made = stockAmounts(output.production);
+  const used = stockAmounts(output.consumption);
+  return [made.length ? `Makes ${made.join(", ")}.` : "", used.length ? `Uses ${used.join(", ")}.` : ""].filter(Boolean).join(" ");
+}
+
+function reserveDelta(before: Stock, after: Stock): string {
+  const changes: Partial<Stock> = {};
+  for (const resource of RESOURCE_KEYS) changes[resource] = after[resource] - before[resource];
+  const amounts = stockAmounts(changes, true);
+  return amounts.length ? `Projected reserves ${amounts.join(", ")}.` : "Season reserve change of 0.";
+}
+
+type WorkerMoveAction = Extract<Action, { type: "move-worker" }>;
+
+function workerSiteLabel(id: number): string {
+  const tile = state.valley.tiles[id];
+  return `${BUILDINGS[state.buildings[id].type].name} at hex ${tile.q}, ${tile.r}`;
+}
+
+function openWorkerMove(from: number): void {
+  const destinations = Object.keys(state.buildings).map(Number)
+    .filter(to => !previewAction(state, { type: "move-worker", from, to }).reason);
+  if (!destinations.length) return;
+  workerMove = { from, completed: false };
+  element("move-worker-title").textContent = "Move worker";
+  element("move-worker-origin").textContent = `From ${workerSiteLabel(from)}`;
+  element("move-worker-picker").hidden = false;
+  element("move-worker-cancel").hidden = false;
+  element("move-worker-confirm").hidden = false;
+  element("move-worker-done").hidden = true;
+  moveWorkerDestination.replaceChildren(new Option("Choose a building", ""),
+    ...destinations.map(id => new Option(workerSiteLabel(id), String(id))));
+  drawWorkerMovePreview();
+  moveWorkerDialog.showModal();
+  moveWorkerDialog.scrollTop = 0;
+  moveWorkerDestination.focus({ preventScroll: true });
+}
+
+function selectedWorkerMove(): WorkerMoveAction | undefined {
+  if (!workerMove || workerMove.completed || moveWorkerDestination.value === "") return;
+  return { type: "move-worker", from: workerMove.from, to: Number(moveWorkerDestination.value) };
+}
+
+function drawWorkerMoveComparison(action: WorkerMoveAction, before: GameState, after: GameState): void {
+  const phases = [
+    { label: "Before", snapshot: before, forecast: forecastSeason(before) },
+    { label: "After", snapshot: after, forecast: forecastSeason(after) },
+  ] as const;
+  const endpoints = [["source", "From", action.from], ["target", "To", action.to]] as const;
+  for (const [region, direction, tile] of endpoints) {
+    const section = element(`move-worker-${region}`);
+    const heading = document.createElement("h3");
+    heading.textContent = `${direction} ${workerSiteLabel(tile)}`;
+    const comparison = document.createElement("dl");
+    for (const { label, snapshot, forecast } of phases) {
+      const term = document.createElement("dt");
+      term.textContent = label;
+      const detail = document.createElement("dd");
+      detail.dataset.movePhase = label.toLowerCase();
+      const movement = paragraph(productionFlow(forecast, tile) || "Season output of 0.");
+      movement.className = "move-worker-production";
+      detail.append(movement, paragraph(buildingStatus(snapshot, tile, forecast)));
+      comparison.append(term, detail);
+    }
+    section.replaceChildren(heading, comparison);
+  }
+  element("move-worker-preview").hidden = false;
+  const reserves = element("move-worker-reserves");
+  reserves.hidden = false;
+  reserves.textContent = reserveDelta(phases[0].forecast.closing, phases[1].forecast.closing);
+}
+
+function drawWorkerMovePreview(): void {
+  const action = selectedWorkerMove();
+  const projected = action ? performAction(state, action) : state;
+  const valid = action !== undefined && projected !== state;
+  element<HTMLButtonElement>("move-worker-confirm").disabled = !valid;
+  if (valid) drawWorkerMoveComparison(action, state, projected);
+  else {
+    element("move-worker-preview").hidden = true;
+    const reserves = element("move-worker-reserves");
+    reserves.hidden = true;
+    reserves.textContent = "";
+  }
+}
+
+moveWorkerDestination.addEventListener("change", drawWorkerMovePreview);
+element<HTMLFormElement>("move-worker-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const action = selectedWorkerMove();
+  if (!action || !workerMove) return;
+  const before = state;
+  submit(action);
+  if (state === before) {
+    drawWorkerMovePreview();
+    return;
+  }
+  workerMove.completed = true;
+  element("move-worker-title").textContent = "Worker moved";
+  element("move-worker-picker").hidden = true;
+  element("move-worker-cancel").hidden = true;
+  element("move-worker-confirm").hidden = true;
+  element("move-worker-done").hidden = false;
+  drawWorkerMoveComparison(action, before, state);
+  moveWorkerDialog.scrollTop = 0;
+  element("move-worker-title").focus({ preventScroll: true });
+});
+
+element("move-worker-cancel").addEventListener("click", () => moveWorkerDialog.close());
+element("move-worker-done").addEventListener("click", () => moveWorkerDialog.close());
+moveWorkerDialog.addEventListener("close", () => {
+  const previous = workerMove;
+  workerMove = undefined;
+  if (!previous || !cityDialog.open) return;
+  const selector = previous.completed ? `[data-worker-map="${previous.from}"]` : `[data-move-worker="${previous.from}"]`;
+  cityDialog.querySelector<HTMLButtonElement>(selector)?.focus();
+});
+
 function drawCityForecast(forecast: ReturnType<typeof forecastSeason> | undefined): void {
   element("city-forecast").hidden = !forecast;
   if (!forecast) return;
@@ -274,14 +398,10 @@ function drawCity(change?: StaffingChange): void {
   const assignedCount = workersAssigned(state);
   const capacity = workerCapacity(state);
   const available = capacity - assignedCount;
-  const changes: Partial<Stock> = {};
-  if (change && forecast) {
-    for (const resource of RESOURCE_KEYS) changes[resource] = forecast.closing[resource] - change.previousClosing[resource];
-  }
-  const changedAmounts = stockAmounts(changes, true);
-  const delta = changedAmounts.length ? `Projected reserves ${changedAmounts.join(", ")}.` : "Season reserve change of 0.";
+  const delta = change && forecast ? reserveDelta(change.previousClosing, forecast.closing) : "";
   const stage = settlementStage(state);
   const buildings = Object.entries(state.buildings);
+  const canMove = buildings.some(([id, building]) => WORKER_BUILDINGS.has(building.type) && !isStaffed(state, Number(id)));
   const houses = buildings.filter(([, building]) => building.type === "house").length;
   const vacancy = houses - state.households;
   const next = SEASONS[(SEASONS.indexOf(state.season) + 1) % SEASONS.length];
@@ -314,7 +434,7 @@ function drawCity(change?: StaffingChange): void {
   });
   element("city-stock").replaceChildren(...stock);
   element("city-workers-available").textContent = `${available} available`;
-  const staffingHint = !state.outcome && !available ? " Release a worker to assign elsewhere." : "";
+  const staffingHint = !state.outcome && !available && canMove ? " Move a worker from a staffed building." : "";
   element("city-workers-assigned").textContent = `${assignedCount} of ${capacity} assigned.${staffingHint}`;
   drawCityForecast(forecast);
 
@@ -345,16 +465,11 @@ function drawCity(change?: StaffingChange): void {
       assignment.className = "city-building-worker";
       details.append(assignment);
     }
-    const output = forecast?.byBuilding[id];
-    if (output) {
-      const made = stockAmounts(output.production);
-      const used = stockAmounts(output.consumption);
-      const flow = [made.length ? `Makes ${made.join(", ")}.` : "", used.length ? `Uses ${used.join(", ")}.` : ""].filter(Boolean).join(" ");
-      if (flow) {
-        const production = paragraph(flow);
-        production.className = "city-building-production";
-        details.append(production);
-      }
+    const flow = productionFlow(forecast, id);
+    if (flow) {
+      const production = paragraph(flow);
+      production.className = "city-building-production";
+      details.append(production);
     }
     if (change?.tile === id) {
       const comparison = paragraph(delta);
@@ -364,6 +479,17 @@ function drawCity(change?: StaffingChange): void {
     const controls = document.createElement("div");
     controls.className = "city-building-controls";
     if (needsWorker && !state.outcome) {
+      if (staffed && canMove) {
+        const move = document.createElement("button");
+        move.type = "button";
+        move.textContent = "Move worker";
+        move.dataset.moveWorker = String(id);
+        move.className = "city-worker-action move-worker";
+        move.setAttribute("aria-label", `Move worker from ${workerSiteLabel(id)}`);
+        move.setAttribute("aria-haspopup", "dialog");
+        move.addEventListener("click", () => openWorkerMove(id));
+        controls.append(move);
+      }
       const staff = document.createElement("button");
       const action = { type: "staff", tile: id, assigned: !staffed } as const;
       const reason = previewAction(state, action).reason;
@@ -379,6 +505,7 @@ function drawCity(change?: StaffingChange): void {
     }
     const locate = document.createElement("button");
     locate.type = "button";
+    locate.dataset.workerMap = String(id);
     locate.textContent = "Show on map";
     locate.setAttribute("aria-label", `Show ${name} at hex ${tile.q}, ${tile.r} on map`);
     locate.addEventListener("click", () => {
@@ -839,6 +966,8 @@ function loadState(next: typeof state): void {
     confirmed = undefined;
     dialog.close();
   }
+  workerMove = undefined;
+  if (moveWorkerDialog.open) moveWorkerDialog.close();
   state = next;
   selected = state.valley.start;
   seed.value = String(state.seed);

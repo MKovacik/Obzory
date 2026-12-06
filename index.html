@@ -143,6 +143,29 @@
         </div>
       </dialog>
 
+      <dialog id="move-worker-dialog" aria-labelledby="move-worker-title">
+        <form id="move-worker-form" class="dialog-shell">
+          <div class="panel-header">
+            <h2 id="move-worker-title" tabindex="-1">Move worker</h2>
+          </div>
+          <div id="move-worker-picker">
+            <p id="move-worker-origin"></p>
+            <label for="move-worker-destination">Destination</label>
+            <select id="move-worker-destination"></select>
+          </div>
+          <div id="move-worker-preview" class="move-worker-preview" hidden>
+            <section id="move-worker-source" class="move-worker-site"></section>
+            <section id="move-worker-target" class="move-worker-site"></section>
+          </div>
+          <p id="move-worker-reserves" role="status" hidden></p>
+          <div class="dialog-actions">
+            <button type="button" id="move-worker-cancel">Cancel</button>
+            <button type="submit" id="move-worker-confirm" class="primary" disabled>Move worker</button>
+            <button type="button" id="move-worker-done" class="primary" hidden>Back to City</button>
+          </div>
+        </form>
+      </dialog>
+
       <dialog id="report-dialog" aria-label="Season report">
         <div class="dialog-shell">
           <div class="panel-header">

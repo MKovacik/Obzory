@@ -96,6 +96,7 @@ interface StaffingChange {
 }
 
 type SeasonForecast = ReturnType<typeof forecastSeason>;
+type SeasonConfirmation = { next: GameState; pending: number; winterMeals?: number };
 
 function resourceName(resource: Resource): string {
   return resource === "wood" && usesForestry(state) ? "Flexible wood" : resourceNames[resource];
@@ -138,7 +139,7 @@ function persist(): void {
   }
 }
 
-function showSeasonForecast(next?: GameState): void {
+function showSeasonForecast(next?: GameState, winterMeals?: number): void {
   const forecast = element("confirm-forecast");
   const report = next?.report;
   const stock = report?.stock;
@@ -164,7 +165,8 @@ function showSeasonForecast(next?: GameState): void {
   else if (report.season === "autumn") {
     const needed = next.households * 2;
     detail += ` Winter needs ${needed} ${grainMode ? "meals from ready food or reachable grain" : "food"} and ${needed} ${forestry ? "fuel" : "wood"} for ${next.households} ${next.households === 1 ? "household" : "households"}.`;
-    warning = food + (grainMode ? grain : 0) < needed || wood + (forestry ? logs : 0) < needed;
+    if (winterMeals !== undefined) detail += ` The winter forecast covers ${winterMeals} of ${needed} meals.`;
+    warning = (winterMeals ?? food) < needed || wood + (forestry ? logs : 0) < needed;
   }
   forecast.classList.toggle("warning", warning);
   forecast.textContent = detail;
@@ -174,11 +176,12 @@ function pendingResponses(action?: Action): number {
   return state.events.filter(event => event.pending && (action?.type !== "respond" || event.id !== action.id)).length;
 }
 
-function schedule(title: string, detail: string, label: string, callback: () => void, nextSeason?: GameState, pending = 0): void {
+function schedule(title: string, detail: string, label: string, callback: () => void, season?: SeasonConfirmation): void {
   element("confirm-title").textContent = title;
   element("confirm-detail").textContent = detail;
   element("confirm-action").textContent = label;
-  showSeasonForecast(nextSeason);
+  showSeasonForecast(season?.next, season?.winterMeals);
+  const pending = season?.pending ?? 0;
   const decisions = element("confirm-events");
   decisions.hidden = !pending;
   decisions.textContent = pending === 1 ? "One event response remains. Advancing closes it."
@@ -238,7 +241,11 @@ function submit(action: Action): void {
   if (preview.reason) return;
 
   const transition = action.type === "end" || (preview.work > 0 && preview.work === state.workPoints);
-  const next = performAction(state, action);
+  let winterMeals: number | undefined;
+  const previewWinter = transition && state.season === "autumn" && usesGrain(state)
+    ? (winter: Readonly<GameState>) => { winterMeals = forecastSeason(winter).foodUsed; }
+    : undefined;
+  const next = performAction(state, action, previewWinter);
   if (next === state) return;
   const staffingChange = action.type === "staff"
     ? { tile: action.tile, assigned: action.assigned, previousClosing: forecastSeason(state).closing } : undefined;
@@ -279,7 +286,7 @@ function submit(action: Action): void {
     const identity = action.type === "upgrade" ? `Upgrade to ${buildingName(next.buildings[action.tile])}. ` : "";
     const cost = action.type === "end" ? "" : `This action costs ${costLabel(preview)} and uses the rest of your work points. `;
     const label = action.type === "end" ? (final ? "Finish scenario" : "End season") : "Confirm action";
-    schedule(title, identity + cost + preview.effect, label, apply, next, pendingResponses(action));
+    schedule(title, identity + cost + preview.effect, label, apply, { next, pending: pendingResponses(action), winterMeals });
   } else {
     apply();
   }

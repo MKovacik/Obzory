@@ -155,7 +155,8 @@ export function planGrain(state: GameState, fields: readonly { field: number; am
     harvested: 0, delivered: 0, lost: 0, cooked: 0, stores: { ...state.grainStores },
     harvests: {}, deliveries: [], mealDeliveries: [], reachableStores: [], reachableBeforeMeals: 0, reachableAfterMeals: 0,
   };
-  if (!usesGrain(state)) return { grain, cook: () => undefined };
+  const noCooking = { cooked: 0, cook: () => undefined };
+  if (!usesGrain(state)) return { grain, prepareMeals: () => noCooking };
 
   const storage = grainStores(state);
   const { path: route } = deliveryRoutes(state);
@@ -197,22 +198,32 @@ export function planGrain(state: GameState, fields: readonly { field: number; am
   grain.reachableBeforeMeals = accessible();
   grain.reachableAfterMeals = grain.reachableBeforeMeals;
 
-  function cook(readyFood: number, mealsPerHousehold: number): void {
+  function prepareMeals(readyFood: number, mealsPerHousehold: number) {
+    if (readyFood >= state.households * mealsPerHousehold || !grain.reachableBeforeMeals) return noCooking;
     const ready = -1;
     const meals = allocate(homes.map(home => ({
       tile: home.tile, amount: home.count * mealsPerHousehold, sources: [ready, ...home.routes.map(({ store }) => store)],
     })), store => store === ready ? readyFood : stored(store));
+    const deliveries: GrainPlan["mealDeliveries"] = [];
+    let cooked = 0;
     for (const home of homes) {
       for (const { store, path } of home.routes) {
         const used = meals(home.tile, store);
         if (!used) continue;
-        removeGrain(grain.stores, store, used);
-        grain.mealDeliveries.push({ store, house: home.tile, grain: used, path: [...path].reverse() });
-        grain.cooked += used;
+        deliveries.push({ store, house: home.tile, grain: used, path: [...path].reverse() });
+        cooked += used;
       }
     }
-    grain.reachableAfterMeals = accessible();
+    return {
+      cooked,
+      cook() {
+        for (const { store, grain: used } of deliveries) removeGrain(grain.stores, store, used);
+        grain.mealDeliveries = deliveries;
+        grain.cooked = cooked;
+        grain.reachableAfterMeals = accessible();
+      },
+    };
   }
 
-  return { grain, cook };
+  return { grain, prepareMeals };
 }

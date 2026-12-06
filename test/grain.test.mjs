@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createInitialGameState, forecastSeason, grainAtStore, grainCapacity, performAction, previewAction } from "../src/game.ts";
+import { buildingStatus, createInitialGameState, forecastSeason, grainAtStore, grainCapacity, performAction, previewAction } from "../src/game.ts";
 import { indexAt } from "../src/map.ts";
 import { buildingLocations } from "../src/placement.ts";
 import { deserializeGame, serializeGame } from "../src/save.ts";
@@ -78,6 +78,44 @@ test("ready meals can be reassigned to cover a home with less grain than it need
   assert.deepEqual(plan.grain.stores, { [nearSecond]: 1 });
 });
 
+test("the market trades when grain routes leave some homes without enough meals", () => {
+  const first = indexAt(3, 10);
+  const second = indexAt(7, 10);
+  const store = indexAt(2, 10);
+  const market = indexAt(9, 10);
+  const state = isolatedValley(first, {
+    [first]: { type: "house", sown: false },
+    [second]: { type: "house", sown: false },
+    [store]: { type: "granary", sown: false },
+    [market]: { type: "market", sown: false },
+  }, {
+    season: "winter", households: 2, food: 0, grain: 12, wood: 4, tools: 1,
+    grainStores: { [store]: 12 }, assignments: { [market]: true },
+  });
+
+  const withoutTools = { ...state, tools: 0 };
+  const shortfall = forecastSeason(withoutTools);
+  assert.equal(shortfall.grain.reachableBeforeMeals, 12);
+  assert.equal(shortfall.foodUsed, 2);
+  assert.equal(shortfall.grain.cooked, 2);
+  assert.equal(buildingStatus(withoutTools, market, shortfall), "Awaiting a tool for trade");
+
+  const supplied = forecastSeason(state);
+  assert.equal(buildingStatus(state, market, supplied), "Ready to trade 1 tool for 4 food");
+  assert.equal(supplied.foodUsed, supplied.foodNeeded);
+  assert.equal(supplied.byBuilding[market].production.food, 4);
+  assert.equal(supplied.byBuilding[market].consumption.tools, 1);
+  assert.equal(supplied.grain.cooked, 0);
+  assert.deepEqual(supplied.grain.stores, state.grainStores);
+
+  const spring = performAction(state, end);
+  assert.equal(spring.winterShortages, 0);
+  assert.equal(spring.report.foodUsed, 4);
+  assert.equal(spring.report.stock.production.food, 4);
+  assert.equal(spring.report.stock.consumption.tools, 1);
+  assert.equal(spring.report.grain.cooked, 0);
+});
+
 test("harvest space can be reassigned so a second field can use its only reachable store", () => {
   const home = indexAt(10, 22);
   const first = indexAt(3, 10);
@@ -130,6 +168,27 @@ test("the seed 42 harvest reaches the pantry and cooks three grain to supply the
   assert.equal(spring.report.stock.consumption.food, 1);
   assert.equal(spring.report.stock.consumption.grain, 3);
   assert.equal(spring.report.grain.cooked, 3);
+});
+
+test("the winter preview accounts for meal routes before new events on both season change paths", () => {
+  const spring = createInitialGameState(70, "open-ended");
+  const summer = act(build(build(spring, "granary", 1004), "field", 1005), end);
+  const autumn = act(build(summer, "house", 525), end);
+  const lastPoint = { ...autumn, workPoints: 1 };
+  const gather = { type: "gather", tile: 460 };
+  assert.equal(previewAction(lastPoint, gather).reason, undefined);
+  for (const [state, action] of [[autumn, end], [lastPoint, gather]]) {
+    let winterPreview;
+    const winter = performAction(state, action, next => {
+      assert.equal(next.season, "winter");
+      assert.deepEqual(next.events, []);
+      winterPreview = forecastSeason(next);
+    });
+    assert.equal(winterPreview.opening.grain, 12);
+    assert.equal(winterPreview.foodUsed, 2);
+    assert.equal(winterPreview.foodNeeded, 4);
+    assert.equal(forecastSeason(winter).foodUsed, 3);
+  }
 });
 
 test("overflow reports the real loss and a reachable granary can take the rest", () => {

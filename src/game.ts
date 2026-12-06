@@ -283,7 +283,7 @@ export function buildingBenefit(state: GameState, building: BuildingType, tile?:
   if (building === "workshop" && usesForestry(state)) return "A staffed workshop turns 1 plank and 1 stone into 1 tool outside winter. Flexible wood can substitute for the plank.";
   if (usesGrain(state)) {
     if (building === "granary") return "Stores up to 20 grain from reachable fields. Households can cook meals from stores they can reach.";
-    if (building === "market") return "A staffed market trades 1 tool for 4 ready food when the ready food and reachable grain reserve is below 4 meals per household.";
+    if (building === "market") return "A staffed market trades 1 tool for 4 ready food when reserves fall below 4 meals per household or deliveries leave meals uncovered.";
     if (tile === undefined && building === "field") return "A staffed field sown in spring yields 8 grain in autumn, or 10 by a river, for delivery to a reachable store.";
     if (tile === undefined && building === "watermill") return "A staffed mill adds 2 grain per adjacent staffed field at harvest. Build beside the river and a field.";
   }
@@ -585,7 +585,7 @@ export function forecastSeason(state: GameState) {
   const fields = sownFields.filter(tile => isStaffed(state, tile)).map(tile => ({
     tile, base: fieldBaseYield(state, tile), mill: supplyingMill(state, tile),
   }));
-  const { grain, cook } = planGrain(state, fields.map(({ tile, base, mill }) => ({
+  const { grain, prepareMeals } = planGrain(state, fields.map(({ tile, base, mill }) => ({
     field: tile, amount: base + (mill === undefined ? 0 : MILL_FOOD),
   })));
   for (const { tile, base, mill } of fields) {
@@ -603,7 +603,12 @@ export function forecastSeason(state: GameState) {
     ? Math.min(MAX_HARVEST_STORAGE_LOSS, Math.ceil(harvest / FOOD_PER_STORAGE_LOSS)) : 0;
   consumption.food = storageLoss;
 
-  const marketNeedsFood = available("food") + grain.reachableBeforeMeals < MARKET_TRADE.reservePerHousehold * state.households;
+  const mealsPerHousehold = winter ? 2 : 1;
+  const foodNeeded = state.households * mealsPerHousehold;
+  const readyBeforeTrade = Math.min(available("food"), foodNeeded);
+  const mealsBeforeTrade = prepareMeals(readyBeforeTrade, mealsPerHousehold);
+  const marketNeedsFood = available("food") + grain.reachableBeforeMeals < MARKET_TRADE.reservePerHousehold * state.households
+    || readyBeforeTrade + mealsBeforeTrade.cooked < foodNeeded;
   if (marketNeedsFood && available("tools") >= MARKET_TRADE.tools) {
     const market = entries.find(([id, building]) => building.type === "market" && isStaffed(state, Number(id)));
     if (market) record(Number(market[0]), { food: MARKET_TRADE.food }, { tools: MARKET_TRADE.tools });
@@ -619,9 +624,9 @@ export function forecastSeason(state: GameState) {
     }
   }
 
-  const foodNeeded = state.households * (winter ? 2 : 1);
   const readyFoodUsed = Math.min(available("food"), foodNeeded);
-  cook(readyFoodUsed, winter ? 2 : 1);
+  const meals = readyBeforeTrade === readyFoodUsed ? mealsBeforeTrade : prepareMeals(readyFoodUsed, mealsPerHousehold);
+  meals.cook();
   const foodUsed = readyFoodUsed + grain.cooked;
   const reserveUsed = Math.min(available("wood"), woodNeeded - timber.logsUsed);
   const woodUsed = timber.logsUsed + reserveUsed;
@@ -698,7 +703,7 @@ export function buildingStatus(state: GameState, tile: number, forecast?: Return
   }
 }
 
-function advanceSeason(state: GameState): GameState {
+function advanceSeason(state: GameState, beforeEvents?: (next: Readonly<GameState>) => void): GameState {
   const { opening, production, consumption, closing, sownFields, harvest, storageLoss, foodUsed, foodNeeded, woodUsed, woodNeeded, timber, grain } = forecastSeason(state);
   const buildings = { ...state.buildings };
   for (const id of sownFields) buildings[id] = { ...buildings[id], sown: false };
@@ -725,6 +730,7 @@ function advanceSeason(state: GameState): GameState {
         if (building.type === "field") buildings[Number(id)] = { ...building, sown: true };
       }
     }
+    beforeEvents?.(next);
     next.events = drawEvents(next);
   }
 
@@ -742,10 +748,11 @@ function advanceSeason(state: GameState): GameState {
   return next;
 }
 
-export function performAction(state: GameState, action: Action): GameState {
+/** On a season change, the observer sees the incoming season before new events affect its stocks. */
+export function performAction(state: GameState, action: Action, beforeEvents?: (next: Readonly<GameState>) => void): GameState {
   const { reason, work, wood, planks = 0, flexibleWood = wood, stone, tools } = previewAction(state, action);
   if (reason) return state;
-  if (action.type === "end") return advanceSeason(state);
+  if (action.type === "end") return advanceSeason(state, beforeEvents);
   if (action.type === "set-logging") {
     const modes = { ...state.forestry.modes };
     if (action.mode === "replant") modes[action.tile] = action.mode;
@@ -788,5 +795,5 @@ export function performAction(state: GameState, action: Action): GameState {
     applyEffect(next, card.response!.effect);
     next.events = state.events.map(event => event.id === action.id ? { ...event, pending: false, responded: true } : event);
   }
-  return next.workPoints === 0 ? advanceSeason(next) : next;
+  return next.workPoints === 0 ? advanceSeason(next, beforeEvents) : next;
 }

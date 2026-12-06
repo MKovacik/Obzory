@@ -32,7 +32,7 @@ Fields, logging sites, quarries, watermills, workshops, markets, and masonry sit
 | Quarry | 2 | 2 | 0 | 0 | Village. Build beside a hill or mountain. Each quarry produces 2 stone at the end of spring, summer, and autumn. |
 | Watermill | 3 | 3 | 2 | 0 | Village with a quarry. Build beside both a river and an existing field. Each staffed sown field next to a staffed watermill gains 2 units at the autumn harvest, once per field. |
 | Workshop | 3 | 3 | 2 | 0 | Village with a quarry. Each workshop converts 1 wood and 1 stone into 1 tool at the end of spring, summer, and autumn when inputs are available. |
-| Market | 3 | 4 | 0 | 1 | Village with a workshop. One per settlement. Trades 1 available tool for 4 ready food when ready food and accessible grain together fall below 4 meals per household before meals. |
+| Market | 3 | 4 | 0 | 1 | Village with a workshop. One per settlement. Trades 1 available tool for 4 ready food when reserves fall below 4 meals per household or ready food and grain deliveries cannot cover all meals. |
 | Town Hall I | 4 | 4 | 3 | 0 | Three households and a market. One per settlement. Adds 1 work point from the following season. |
 | Masonry | 3 | 3 | 3 | 0 | City. Outside winter, turns 2 stone and 1 tool into 2 dressed stone after the emergency market. |
 
@@ -57,7 +57,7 @@ An opening of six points supports up to three small building actions or fewer bu
 ## Season order and settlement overview
 
 1. Record supplies as the opening balance after the player's final action.
-2. Resolve timber, quarries, and workshops. Resolve field harvest, mill bonuses, and storage loss. The market checks ready food and accessible grain before meals. Masonry uses remaining stone and tools. Workshops and masonry sites each resolve in ascending hex index order.
+2. Resolve timber, quarries, and workshops. Resolve field harvest, mill bonuses, and storage loss. The market checks ready food, accessible grain, and whether deliveries can cover all meals. Masonry uses remaining stone and tools. Workshops and masonry sites each resolve in ascending hex index order.
 3. Pay meals and winter heat. Each household needs 1 meal in other seasons, or 2 meals and 2 fuel in winter. Open-ended households can use grain delivered to them to make meals. Check new households and winter shortages.
 4. Unless the scenario has ended, advance the calendar, reset the work budget, sow new spring fields, and apply the three favorable and three adverse incoming events.
 5. Show what entered and left storage, the opening and closing quantities, and the signed change for each resource. Event responses and other actions performed after the report use the current balance displayed in the settlement overview.

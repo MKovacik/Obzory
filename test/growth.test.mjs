@@ -25,14 +25,14 @@ function actions(initial) {
     act,
     build(building, tile) { act({ type: "build", building, tile }); },
     staff(tile, assigned) { act({ type: "staff", tile, assigned }); },
-    gather(trips) {
-      for (let count = 0; count < trips; count++) act({ type: "gather", tile: 6 });
-    },
   };
 }
 
 function establishTownship() {
-  const game = actions(createInitialGameState(42, "open-ended"));
+  const saved = JSON.parse(serializeGame(createInitialGameState(42, "open-ended")));
+  saved.version = 4;
+  saved.progress.wood = 65;
+  const game = actions(deserializeGame(JSON.stringify(saved)));
   assert.equal(previewAction(game.state, house).reason, "Requires Well.");
   assert.equal(performAction(game.state, house), game.state);
   assert.equal(buildingLocations(game.state, "masonry").reason, "Upgrade to Town Hall II first.");
@@ -43,22 +43,23 @@ function establishTownship() {
   game.build("house", 2);
   game.build("quarry", 32);
   game.build("quarry", 33);
-  game.gather(2);
   game.act(end);
   game.staff(33, false);
   game.build("workshop", 3);
   game.build("well", 4);
   game.build("house", 5);
-  game.gather(2);
   game.build("market", 12);
   game.staff(33, true);
   game.staff(12, false);
-  game.gather(2);
+  game.act(end);
 
   assert.equal(suppliedWinters(game.state), 1);
   const spring = game.state;
   const housePlan = previewAction(spring, house);
-  assert.deepEqual(housePlan, { work: 3, wood: 3, stone: 2, tools: 0, reason: undefined, effect: "Makes room for a second household on this hex." });
+  assert.deepEqual(housePlan, {
+    work: 3, wood: 3, planks: 0, flexibleWood: 3, stone: 2, tools: 0,
+    reason: undefined, effect: "Makes room for a second household on this hex.",
+  });
   assert.equal(spring.buildings[house.tile].level, undefined);
   const afterLastWork = performAction({ ...spring, workPoints: housePlan.work }, house);
   assert.equal(afterLastWork.season, "summer");
@@ -71,12 +72,10 @@ function establishTownship() {
   const winter = performAction({ ...game.state, season: "winter" }, end);
   assert.equal(winter.report.arrivals, 0);
   assert.equal(performAction({ ...game.state, food: 0 }, end).report.arrivals, 0);
-  game.gather(2);
   game.act(end);
   assert.equal(game.state.households, 4);
   assert.equal(game.state.report.arrivals, 1);
   game.build("townHall", hall.tile);
-  game.gather(2);
   game.act(end);
   return game;
 }
@@ -108,13 +107,11 @@ test("seed 42 reaches City and produces dressed stone after the second winter", 
   assert.equal(game.state.workPoints, township.workPoints - 4);
   assert.equal(workBudget(game.state), 10);
   assert.equal(buildingLocations(game.state, "masonry").reason, "Not enough stone.");
-  game.gather(4);
   game.act(end);
   game.build("masonry", masonry);
   assert.equal(isStaffed(game.state, masonry), true);
   assert.equal(buildingStatus(game.state, masonry), "Idle in winter");
   assert.equal(forecastSeason(game.state).production.blocks, 0);
-  game.gather(2);
   game.act(end);
   assert.deepEqual([game.state.year, game.state.season, game.state.workPoints, game.state.outcome], [3, "spring", 10, null]);
   assert.equal(completedWinters(game.state), 2);
@@ -133,10 +130,8 @@ test("seed 42 reaches City and produces dressed stone after the second winter", 
 test("Masonry obeys worker availability, emergency tool priority, and hex order", () => {
   const game = establishTownship();
   game.act(hall);
-  game.gather(4);
   game.act(end);
   game.build("masonry", masonry);
-  game.gather(2);
   game.act(end);
   const spring = game.state;
   const extraMasonry = 36;
@@ -203,14 +198,14 @@ test("save validation rejects forged levels and mode and keeps maximum stocks re
     assert.throws(() => deserializeGame(JSON.stringify(invalid)), /not a supported/);
   }
   const max = Number.MAX_SAFE_INTEGER;
-  const nearCapacity = { ...seed, food: max, wood: max - 1, tools: max, stone: max, blocks: max };
+  const nearCapacity = { ...createInitialGameState(42), food: max, wood: max - 1, tools: max, stone: max, blocks: max };
   const gather = { type: "gather", tile: 6 };
   assert.equal(previewAction(nearCapacity, gather).effect, "Gain 1 wood.");
   const full = performAction(nearCapacity, gather);
   assert.equal(performAction(full, gather), full);
   const summer = performAction(full, end);
   assert.deepEqual(deserializeGame(serializeGame(summer)), summer);
-  const finalRepresentableWinter = { ...summer, year: max, season: "winter", winterShortages: max - 1, food: 0, wood: 0 };
+  const finalRepresentableWinter = { ...summer, mode: "open-ended", year: max, season: "winter", winterShortages: max - 1, food: 0, wood: 0 };
   const cappedSpring = performAction(finalRepresentableWinter, end);
   assert.equal(cappedSpring.year, max);
   assert.equal(cappedSpring.outcome, null);

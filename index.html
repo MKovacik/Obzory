@@ -21,7 +21,7 @@
       <header class="game-header">
         <h1>Obzory</h1>
         <div class="date-stat"><span>Season</span><strong id="season"></strong></div>
-        <div class="game-status" role="group" aria-label="Settlement status">
+        <div id="game-status" class="game-status" role="group" aria-label="Settlement status">
           <button type="button" class="resource work-stat" data-resource="work-points" aria-haspopup="dialog">
             <img class="resource-icon" alt="" hidden /><span>Work points</span><strong id="work-points"></strong>
           </button>
@@ -30,6 +30,12 @@
           </button>
           <button type="button" class="resource" data-resource="wood" aria-haspopup="dialog">
             <img class="resource-icon" alt="" hidden /><span>Wood</span><strong id="wood"></strong>
+          </button>
+          <button type="button" class="resource" data-resource="logs" aria-haspopup="dialog" hidden>
+            <img class="resource-icon" alt="" hidden /><span>Logs</span><strong id="logs"></strong>
+          </button>
+          <button type="button" class="resource" data-resource="planks" aria-haspopup="dialog" hidden>
+            <img class="resource-icon" alt="" hidden /><span>Planks</span><strong id="planks"></strong>
           </button>
           <button type="button" class="resource" data-resource="stone" aria-haspopup="dialog">
             <img class="resource-icon" alt="" hidden /><span>Stone</span><strong id="stone"></strong>
@@ -69,6 +75,7 @@
         <p id="tile-confirmation" class="tile-confirmation" hidden></p>
         <p id="tile-details" class="tile-details"></p>
         <p id="tile-effect"></p>
+        <p id="tile-timber" class="tile-timber" hidden></p>
         <p id="tile-building-status" class="tile-details" hidden></p>
         <div id="actions"></div>
       </section>
@@ -140,6 +147,7 @@
                 <tbody id="city-forecast-values"></tbody>
               </table>
             </div>
+            <p id="city-timber-forecast" class="city-timber-forecast" hidden></p>
           </section>
           <p id="city-goal" class="objective" hidden></p>
           <p id="city-construction-announcement" class="visually-hidden" role="status"></p>

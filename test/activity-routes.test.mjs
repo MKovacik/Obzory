@@ -57,6 +57,20 @@ function bridgeSettlement() {
   return { state, home, west, bridge, east, well };
 }
 
+function timberSettlement() {
+  const { state, home, west, bridge, east, well: site } = bridgeSettlement();
+  const forest = indexAt(6, 11);
+  for (const [id, tile] of state.valley.tiles.entries()) {
+    if (![home, west, bridge, east, site, forest].includes(id)) tile.terrain = "hill";
+  }
+  state.mode = "open-ended";
+  state.buildings[site] = { type: "logging", sown: false };
+  state.assignments[site] = true;
+  state.logs = 4;
+  state.forestry.yards = { [home]: state.logs };
+  return { state, home, forest, bridge, site };
+}
+
 function assertWalkable(state, routes) {
   const centers = state.valley.tiles.map(worldPosition);
   for (const { points } of routes) {
@@ -213,4 +227,59 @@ test("resource changes that leave routes intact preserve actors' progress", () =
   assert.notDeepEqual(currentPosition, initialPosition);
   activity.show({ ...state, wood: state.wood + 3 });
   assert.deepEqual(resident.position.toArray(), currentPosition);
+});
+
+test("forestry workers haul logs using the forecast route and stop when the yard is full", () => {
+  const { state, home, bridge } = timberSettlement();
+  assert.ok(activityRoutes(state).every(route => route.role === "resident"));
+
+  state.buildings[bridge] = { type: "bridge", sown: false };
+  const route = activityRoutes(state).find(route => route.cargo === "logs");
+  assert.ok(route);
+  const [x, z] = worldPosition(state.valley.tiles[bridge]);
+  assert.deepEqual(route.points.find(point => point[2] !== undefined), [x + 1.14, z, .022]);
+  assertWalkable(state, [route]);
+
+  const lumber = new Mesh();
+  lumber.name = "Lumber";
+  const activity = createMapActivity(() => {
+    const object = new Group();
+    return { object, mixer: new AnimationMixer(object) };
+  }, new Mesh(), lumber);
+  activity.show(state);
+  const load = activity.group.getObjectByName("Lumber");
+  assert.equal(load.visible, true);
+  const length = route.points.slice(1).reduce((sum, [x, z], index) => {
+    const [beforeX, beforeZ] = route.points[index];
+    return sum + Math.hypot(x - beforeX, z - beforeZ);
+  }, 0);
+  activity.tick(length / .5 + 1);
+  assert.equal(load.visible, false);
+
+  state.logs = 8;
+  state.forestry.yards[home] = state.logs;
+  assert.ok(activityRoutes(state).every(route => route.role === "resident"));
+});
+
+test("a sawmill hauls from its supplying yard and replanting appears only for active work", () => {
+  const { state, home, forest, bridge, site } = timberSettlement();
+  state.buildings[bridge] = { type: "bridge", sown: false };
+  state.buildings[site] = { type: "sawmill", sown: false };
+  const [x, z] = worldPosition(state.valley.tiles[bridge]);
+  const route = activityRoutes(state).find(route => route.cargo === "logs");
+  assert.ok(route);
+  assert.deepEqual(route.points.find(point => point[2] !== undefined), [x - 1.14, z, .022]);
+
+  state.season = "winter";
+  state.logs = 2;
+  state.forestry.yards[home] = state.logs;
+  assert.ok(activityRoutes(state).every(route => route.role === "resident"));
+
+  state.season = "spring";
+  state.buildings[site] = { type: "logging", sown: false };
+  state.forestry.modes[site] = "replant";
+  state.forestry.stands[forest] = 0;
+  assert.deepEqual(activityRoutes(state).map(route => route.role), ["resident", "worker"]);
+  state.season = "winter";
+  assert.deepEqual(activityRoutes(state).map(route => route.role), ["resident"]);
 });

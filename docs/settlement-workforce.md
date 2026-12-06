@@ -13,7 +13,8 @@ A newly built productive site gets one available worker if the settlement has ro
 | Building | Effect of assigning one worker |
 | --- | --- |
 | Field | Harvests 8 food in autumn, or 10 by a river, when sown. All fields are still sown in spring. An unattended crop is lost at the end of autumn. |
-| Logging site | Improves manual wood gathering within two hexes from 3 to 4 wood per trip. It also makes the Fallen boughs event possible. |
+| Logging site | Harvests from a finite nearby stand for storage, or replants it. In the two-winter challenge, staff instead boost manual gathering within two hexes. |
+| Sawmill | In open-ended play, turns 2 delivered logs into 3 planks when the heating reserve is covered. |
 | Quarry | Produces 2 stone at the end of each season outside winter. |
 | Watermill | Adds 2 food to each adjacent staffed, sown field at harvest. The benefit applies once per field. When several staffed mills cover the same field, its bonus is credited to the mill on the lowest hex index. |
 | Workshop | Converts 1 wood and 1 stone into 1 tool outside winter if inputs are available. Stone from the current season's quarries is available immediately. Workshops use available inputs in hex index order. |
@@ -32,4 +33,4 @@ The map uses a limited number of workers to show activity at staffed sites. A fa
 
 ## Saved games
 
-Versions 3 and 4 include assignments. Versions 1 and 2 import with the same stocks, season, work points, and recorded reports. In those two formats, the initial staffing plan assigns fields first, then one quarry, workshop, market, watermill, and logging site in that order where available. Any remaining workers fill the remaining sites in the same order. Sites of the same type use ascending hex index. Once imported, assignments can be adjusted in **City** like any other save.
+Versions 3 onward include assignments. Versions 1 and 2 import with the same stocks, season, work points, and recorded reports. In those two formats, the initial staffing plan assigns fields first, then one quarry, workshop, market, watermill, and logging site in that order where available. Any remaining workers fill the remaining sites in the same order. Sites of the same type use ascending hex index. Once imported, assignments can be adjusted in **City** like any other save.

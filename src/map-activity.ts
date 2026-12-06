@@ -3,7 +3,9 @@ import { activityRoutes, type ActivityRole, type ActivityRoute } from "./activit
 import type { GameState } from "./game.ts";
 
 type ActorModel = { object: Group; mixer: AnimationMixer };
-type Actor = ActorModel & {
+type ActorAppearance = ActorModel & { load?: Mesh };
+type Actor = ActorAppearance & {
+  cargo: ActivityRoute["cargo"];
   points: ActivityRoute["points"];
   distances: number[];
   runLength: number;
@@ -16,28 +18,36 @@ const GROUND_HEIGHT = .022;
 const SPEED = { resident: .63, farmer: .48, worker: .53, hauler: .5 };
 
 function sameRoute(a: ActivityRoute, b: ActivityRoute): boolean {
-  return a.role === b.role && a.points.length === b.points.length
+  return a.role === b.role && a.cargo === b.cargo && a.points.length === b.points.length
     && a.points.every(([x, z, y], index) => x === b.points[index][0] && z === b.points[index][1] && y === b.points[index][2]);
 }
 
-export function createMapActivity(create: (role: ActivityRole) => ActorModel, wheelbarrow: Mesh) {
+export function createMapActivity(create: (role: ActivityRole) => ActorModel, wheelbarrow: Mesh, lumber?: Mesh) {
   const group = new Group();
   const actors: Actor[] = [];
   const shadowGeometry = new CircleGeometry(.13, 10).rotateX(-Math.PI / 2);
   const shadowMaterial = new MeshBasicMaterial({ color: 0x26301f, opacity: .31, transparent: true, depthWrite: false });
-  const models = new Map<ActivityRole, ActorModel[]>();
+  const models = new Map<ActivityRole, ActorAppearance[]>();
   let previousRoutes: ActivityRoute[] = [];
 
-  function modelFor(role: ActivityRole, index: number): ActorModel {
+  function modelFor(role: ActivityRole, index: number): ActorAppearance {
     const pool = models.get(role) ?? [];
     if (pool[index]) return pool[index];
-    const model = create(role);
+    const model: ActorAppearance = create(role);
     const shadow = new Mesh(shadowGeometry, shadowMaterial);
     shadow.position.y = .012;
     model.object.add(shadow);
     if (role === "hauler") {
       const cart = wheelbarrow.clone();
       cart.position.z = .39;
+      if (lumber) {
+        const load = lumber.clone();
+        load.scale.setScalar(.32);
+        load.rotation.y = Math.PI / 2;
+        load.position.set(0, .11, .047);
+        cart.add(load);
+        model.load = load;
+      }
       model.object.add(cart);
     }
     pool.push(model);
@@ -50,6 +60,7 @@ export function createMapActivity(create: (role: ActivityRole) => ActorModel, wh
     const phase = actor.elapsed % (2 * oneWay);
     const outbound = phase < oneWay;
     const time = Math.min(outbound ? phase : phase - oneWay, actor.walkTime);
+    if (actor.load) actor.load.visible = actor.cargo === "logs" && outbound && time < actor.walkTime;
     const distance = actor.runLength * (outbound ? time : actor.walkTime - time) / actor.walkTime;
     const end = actor.distances.findIndex(cumulative => cumulative >= distance);
     const index = end >= 1 ? end : end === -1 ? actor.points.length - 1 : 1;
@@ -74,7 +85,7 @@ export function createMapActivity(create: (role: ActivityRole) => ActorModel, wh
     group.clear();
     actors.length = 0;
     const used: Record<ActivityRole, number> = { resident: 0, farmer: 0, worker: 0, hauler: 0 };
-    for (const { role, points: path } of routes) {
+    for (const { role, points: path, cargo } of routes) {
       const points = path.filter((point, index) => !index || point[0] !== path[index - 1][0] || point[1] !== path[index - 1][1]);
       const distances = [0];
       let runLength = 0;
@@ -84,7 +95,7 @@ export function createMapActivity(create: (role: ActivityRole) => ActorModel, wh
       }
       if (runLength < .05) continue;
       const model = modelFor(role, used[role]++);
-      const actor: Actor = { ...model, points, distances, runLength, walkTime: runLength / SPEED[role], elapsed: actors.length * 1.41 + .38 };
+      const actor: Actor = { ...model, cargo, points, distances, runLength, walkTime: runLength / SPEED[role], elapsed: actors.length * 1.41 + .38 };
       actors.push(actor);
       position(actor, 0);
       group.add(actor.object);

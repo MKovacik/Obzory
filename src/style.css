@@ -121,6 +121,8 @@ button.primary:hover:not(:disabled) { background: #ffe0aa; }
   width: min(100%, 54rem);
   font-variant-numeric: tabular-nums;
 }
+.game-status.forestry-status { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.forestry-status :is([data-resource="logs"], [data-resource="planks"]) strong { color: var(--gain); }
 
 .date-stat, .resource {
   display: grid;
@@ -294,6 +296,21 @@ button.primary:hover:not(:disabled) { background: #ffe0aa; }
 .tile-details { color: var(--muted); font-size: .81rem; }
 .tile-details:empty { display: none; }
 .tile-confirmation { color: #d1e6b6; font-weight: 650; }
+.tile-timber { border-inline-start: 2px solid #aa8756; padding-inline-start: .55rem; color: var(--amber); font-size: .84rem; }
+
+.logging-plan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: .3rem;
+  min-inline-size: 0;
+  margin: .55rem 0 0;
+  padding: 0;
+  border: 0;
+}
+.logging-plan legend { margin-bottom: .2rem; color: var(--muted); font-size: .79rem; }
+.logging-plan button { font-size: .84rem; padding-inline: .55rem; }
+.logging-plan button[aria-pressed="true"] { color: #fff0cb; background: #5c492b; border-color: #aa8756; }
 
 .action-row {
   display: grid;
@@ -409,14 +426,18 @@ dialog::backdrop { background: #16282299; }
 #move-worker-reserves { color: var(--muted); }
 .city-facts, .city-stock, .stock-gains {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--stock-columns, 5), minmax(0, 1fr));
   margin: 0 0 1rem;
   border: 1px solid var(--line);
   background: #21352b;
 }
 .city-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+:is(.city-stock, .stock-gains):has(> div:nth-child(6)) { --stock-columns: 6; }
+:is(.city-stock, .stock-gains):has(> div:nth-child(7)) { --stock-columns: 7; }
+.city-stock, .stock-gains { gap: 1px; background: var(--line); }
 .city-facts > div, .city-stock > div, .stock-gains > div { min-width: 0; padding: .55rem .65rem; }
-.city-facts > div:not(:first-child), .city-stock > div:not(:first-child), .stock-gains > div:not(:first-child) {
+.city-stock > div, .stock-gains > div { background: #21352b; }
+.city-facts > div:not(:first-child) {
   border-inline-start: 1px solid var(--line);
 }
 .city-facts dt, .city-stock dt, .stock-gains dt { color: var(--muted); font-size: .79rem; }
@@ -458,6 +479,7 @@ dialog::backdrop { background: #16282299; }
 .city-workforce-actions { display: flex; align-items: center; justify-content: space-between; gap: .55rem; }
 .city-workforce-actions button { flex-shrink: 0; padding-inline: .5rem; font-size: .82rem; }
 .city-forecast p { margin: 0 0 .45rem; }
+.city-forecast .city-timber-forecast { margin: .55rem 0 0; color: var(--amber); }
 .city-forecast .ledger-icon { vertical-align: middle; margin-inline-end: .25rem; }
 .city-buildings { margin: 0 0 1rem; padding: 0; list-style: none; border-block-start: 1px solid var(--line); }
 .city-buildings > li {
@@ -474,6 +496,7 @@ dialog::backdrop { background: #16282299; }
 .city-buildings p { margin: .15rem 0 0; font-size: .83rem; }
 .city-buildings .building-upgrade > p { margin: 0 0 .35rem; }
 .city-building-status { color: var(--amber); }
+.city-building-timber { color: var(--muted); }
 .city-building-worker { color: var(--muted); }
 .city-building-production { color: var(--gain); }
 .city-building-delta { color: var(--amber); font-weight: 650; }
@@ -568,11 +591,17 @@ dialog::backdrop { background: #16282299; }
   .city-buildings > li:has(> img) { grid-template-columns: 2.45rem minmax(0, 1fr); }
   .city-building-site { display: block; margin-inline-start: 0; }
   .city-building-controls { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; justify-content: end; }
+  :is(.city-stock, .stock-gains):has(> div:nth-child(6)) { --stock-columns: 3; }
+  :is(.city-stock, .stock-gains) > div:nth-child(7):last-child { grid-column: 1 / -1; }
 }
 
 @media (max-width: 28rem) {
   :root { --bottom-clearance: 7.05rem; }
+  .game-shell:has(.forestry-status) { --top-clearance: calc(var(--edge) + 10.9rem); }
   .game-status { grid-template-columns: minmax(2.5rem, 1fr) repeat(5, minmax(0, 1fr)) minmax(3.65rem, 1.17fr); }
+  .game-status.forestry-status { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .forestry-status [data-resource="stone"] { border-inline-start: 0; }
+  .forestry-status :is([data-resource="stone"], [data-resource="tools"], [data-resource="blocks"], [data-resource="households"]) { border-block-start: 1px solid #40594a; }
   .game-status .work-stat span { line-height: 1.1; }
   .command-dock { padding: .4rem; }
   .commands button { padding-inline: .5rem; font-size: .88rem; }
@@ -585,10 +614,8 @@ dialog::backdrop { background: #16282299; }
   .city-facts > div:first-child { grid-column: 1 / -1; }
   .city-facts > div:nth-child(2) { border-inline-start: 0; }
   .city-facts > div:nth-child(n + 2) { border-block-start: 1px solid var(--line); }
-  .city-stock, .stock-gains { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  :is(.city-stock, .stock-gains) > div:nth-child(odd) { border-inline-start: 0; }
-  :is(.city-stock, .stock-gains) > div:nth-child(n + 3) { border-block-start: 1px solid var(--line); }
-  :is(.city-stock, .stock-gains) > div:last-child { grid-column: 1 / -1; }
+  .city-stock, .stock-gains, :is(.city-stock, .stock-gains):has(> div:nth-child(6)) { --stock-columns: 2; }
+  :is(.city-stock, .stock-gains) > div:nth-child(odd):last-child { grid-column: 1 / -1; }
   .city-facts > div, .city-stock > div, .stock-gains > div { padding: .45rem .35rem; }
   .stock-report { padding-inline: .4rem; }
   .stock-gains dt { gap: .15rem; }

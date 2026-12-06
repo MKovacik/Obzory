@@ -36,6 +36,12 @@ Masonry uses stone produced by quarries and tools made by workshops. At season e
 
 Town Hall I contributes one civic work point and Town Hall II two. Combined with the existing population bonus, the maximum budget becomes ten in spring, summer, and autumn, or nine in winter. Opening work budgets and the existing fuel and meal rules remain part of the balance.
 
+## Proposed work budgets for larger towns
+
+Keep the seasonal base of 6 work points, or 5 in winter. The second and third households already add one point each. Playtest additional points at 6, 10, and 16 households in open-ended play. With Town Hall II, those trial milestones would give 11, 12, and 13 work points outside winter and one fewer in winter. Show the next population milestone and when the new budget takes effect in City. Preserve the introductory challenge budget.
+
+Households also add workers. Assigned workers repeat resource production, transport, and processing each season. Work points pay for player actions such as construction, upgrades, emergency gathering, and event responses. Growing a town should make several meaningful projects possible in a season. Compare points spent on those projects with points spent on repeated chores. At larger sizes, test district priorities and bulk controls alongside any further budget increases.
+
 ## Open-ended play
 
 New valleys default to open-ended play. Seasons, incoming events, staffing, production, housing, and plans continue beyond the second winter and after promotion to City. A shortage is recorded and the player can recover in later seasons. The two-winter scenario remains a selectable introductory challenge with its original ending and separate save mode. Existing saves import into their original scenario rules.

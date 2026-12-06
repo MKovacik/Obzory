@@ -37,17 +37,17 @@ function establishTownship() {
   assert.equal(performAction(game.state, house), game.state);
   assert.equal(buildingLocations(game.state, "masonry").reason, "Upgrade to Town Hall II first.");
 
-  // Both riverside fields sow in spring. The summer quarry output funds the workshop.
-  game.build("field", 13);
-  game.build("field", 44);
-  game.build("house", 2);
+  // Keep the southern trail open between the pantry and granary.
+  game.build("field", 621);
+  game.build("field", 460);
+  game.build("house", 491);
   game.build("quarry", 32);
   game.build("quarry", 33);
-  game.act(end);
+  game.build("granary", 619);
   game.staff(33, false);
   game.build("workshop", 3);
   game.build("well", 4);
-  game.build("house", 5);
+  game.build("house", 618);
   game.build("market", 12);
   game.staff(33, true);
   game.staff(12, false);
@@ -71,7 +71,7 @@ function establishTownship() {
   assert.equal(game.state.workPoints, spring.workPoints - housePlan.work);
   const winter = performAction({ ...game.state, season: "winter" }, end);
   assert.equal(winter.report.arrivals, 0);
-  assert.equal(performAction({ ...game.state, food: 0 }, end).report.arrivals, 0);
+  assert.equal(performAction({ ...game.state, food: 0, grain: 0, grainStores: {} }, end).report.arrivals, 0);
   game.act(end);
   assert.equal(game.state.households, 4);
   assert.equal(game.state.report.arrivals, 1);

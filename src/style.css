@@ -122,7 +122,9 @@ button.primary:hover:not(:disabled) { background: #ffe0aa; }
   font-variant-numeric: tabular-nums;
 }
 .game-status.forestry-status { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.game-status.grain-status { grid-template-columns: repeat(8, minmax(0, 1fr)) minmax(5rem, 1.22fr); width: min(100%, 58rem); }
 .forestry-status :is([data-resource="logs"], [data-resource="planks"]) strong { color: var(--gain); }
+.grain-status [data-resource="grain"] strong { color: var(--amber); }
 
 .date-stat, .resource {
   display: grid;
@@ -297,6 +299,7 @@ button.primary:hover:not(:disabled) { background: #ffe0aa; }
 .tile-details:empty { display: none; }
 .tile-confirmation { color: #d1e6b6; font-weight: 650; }
 .tile-timber { border-inline-start: 2px solid #aa8756; padding-inline-start: .55rem; color: var(--amber); font-size: .84rem; }
+.tile-grain { border-inline-start: 2px solid #93ab69; padding-inline-start: .55rem; color: var(--gain); font-size: .84rem; }
 
 .logging-plan {
   display: flex;
@@ -393,7 +396,7 @@ dialog::backdrop { background: #16282299; }
 #city-dialog { width: min(49rem, calc(100vw - 1.5rem)); }
 #move-worker-dialog { width: min(40rem, calc(100vw - 1.5rem)); }
 #move-worker-dialog::backdrop { background: #101e19a6; }
-.stock-report h3, #city-dialog h3, #move-worker-dialog h3 {
+.stock-report h3, .grain-report h3, #city-dialog h3, #move-worker-dialog h3 {
   margin: 0 0 .45rem;
   font: normal 1.25rem / 1.2 Palatino, 'Palatino Linotype', Georgia, serif;
 }
@@ -434,6 +437,7 @@ dialog::backdrop { background: #16282299; }
 .city-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 :is(.city-stock, .stock-gains):has(> div:nth-child(6)) { --stock-columns: 6; }
 :is(.city-stock, .stock-gains):has(> div:nth-child(7)) { --stock-columns: 7; }
+:is(.city-stock, .stock-gains):has(> div:nth-child(8)) { --stock-columns: 8; }
 .city-stock, .stock-gains { gap: 1px; background: var(--line); }
 .city-facts > div, .city-stock > div, .stock-gains > div { min-width: 0; padding: .55rem .65rem; }
 .city-stock > div, .stock-gains > div { background: #21352b; }
@@ -480,6 +484,21 @@ dialog::backdrop { background: #16282299; }
 .city-workforce-actions button { flex-shrink: 0; padding-inline: .5rem; font-size: .82rem; }
 .city-forecast p { margin: 0 0 .45rem; }
 .city-forecast .city-timber-forecast { margin: .55rem 0 0; color: var(--amber); }
+.city-grain-forecast { margin-block-start: .65rem; }
+.city-grain-forecast p { margin: .45rem 0 0; }
+.city-grain-forecast .meal-shortage { color: var(--loss); }
+.grain-report { margin-block: .65rem .85rem; }
+.grain-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(6.6rem, 100%), 1fr));
+  gap: .25rem;
+  margin: 0;
+}
+.grain-metrics > div { padding: .35rem .5rem; border-inline-start: 2px solid #93ab69; background: #243a2d; }
+.grain-metrics dt { color: var(--muted); font-size: .77rem; }
+.grain-metrics dd { margin: 0; color: var(--gain); font-size: .92rem; font-weight: 650; }
+.grain-metrics > .grain-loss { border-color: var(--loss); }
+.grain-metrics > .grain-loss dd { color: var(--loss); }
 .city-forecast .ledger-icon { vertical-align: middle; margin-inline-end: .25rem; }
 .city-buildings { margin: 0 0 1rem; padding: 0; list-style: none; border-block-start: 1px solid var(--line); }
 .city-buildings > li {
@@ -497,6 +516,7 @@ dialog::backdrop { background: #16282299; }
 .city-buildings .building-upgrade > p { margin: 0 0 .35rem; }
 .city-building-status { color: var(--amber); }
 .city-building-timber { color: var(--muted); }
+.city-building-grain { color: var(--gain); }
 .city-building-worker { color: var(--muted); }
 .city-building-production { color: var(--gain); }
 .city-building-delta { color: var(--amber); font-weight: 650; }
@@ -560,6 +580,18 @@ dialog::backdrop { background: #16282299; }
   .resource-icon { grid-row: auto; width: 1.65rem; height: 1.1rem; }
 }
 
+@media (max-width: 94rem) {
+  .grain-status .resource { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+  .grain-status .resource-icon { grid-row: auto; width: 1.65rem; height: 1.1rem; }
+}
+
+@media (56rem < width <= 70rem) {
+  .game-shell:has(.grain-status) { --top-clearance: calc(var(--edge) + 8.1rem); }
+  .game-header:has(.grain-status) { grid-template-columns: auto minmax(0, 1fr) auto; gap: .3rem .6rem; }
+  .game-header:has(.grain-status) .header-actions { grid-row: 1; grid-column: 3; }
+  .game-status.grain-status { grid-row: 2; grid-column: 1 / -1; width: 100%; }
+}
+
 @media (max-width: 56rem) {
   :root { --top-clearance: calc(var(--edge) + 7.35rem); }
   .game-header {
@@ -585,6 +617,14 @@ dialog::backdrop { background: #16282299; }
 }
 
 @media (max-width: 36rem) {
+  .game-shell:has(.grain-status) { --top-clearance: calc(var(--edge) + 10.9rem); }
+  .game-status.grain-status { grid-template-columns: repeat(20, minmax(0, 1fr)); }
+  .grain-status .resource { grid-column: span 4; }
+  .grain-status :is([data-resource="stone"], [data-resource="tools"], [data-resource="blocks"], [data-resource="households"]) {
+    grid-column: span 5;
+    border-block-start: 1px solid #40594a;
+  }
+  .grain-status [data-resource="stone"] { border-inline-start: 0; }
   .move-worker-preview { grid-template-columns: 1fr; }
   .move-worker-site + .move-worker-site { border-inline-start: 0; border-block-start: 1px solid var(--line); }
   .city-buildings > li { grid-template-columns: minmax(0, 1fr); gap: .35rem; }
@@ -592,6 +632,7 @@ dialog::backdrop { background: #16282299; }
   .city-building-site { display: block; margin-inline-start: 0; }
   .city-building-controls { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; justify-content: end; }
   :is(.city-stock, .stock-gains):has(> div:nth-child(6)) { --stock-columns: 3; }
+  :is(.city-stock, .stock-gains):has(> div:nth-child(8)) { --stock-columns: 4; }
   :is(.city-stock, .stock-gains) > div:nth-child(7):last-child { grid-column: 1 / -1; }
 }
 
@@ -599,7 +640,7 @@ dialog::backdrop { background: #16282299; }
   :root { --bottom-clearance: 7.05rem; }
   .game-shell:has(.forestry-status) { --top-clearance: calc(var(--edge) + 10.9rem); }
   .game-status { grid-template-columns: minmax(2.5rem, 1fr) repeat(5, minmax(0, 1fr)) minmax(3.65rem, 1.17fr); }
-  .game-status.forestry-status { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .game-status.forestry-status:not(.grain-status) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .forestry-status [data-resource="stone"] { border-inline-start: 0; }
   .forestry-status :is([data-resource="stone"], [data-resource="tools"], [data-resource="blocks"], [data-resource="households"]) { border-block-start: 1px solid #40594a; }
   .game-status .work-stat span { line-height: 1.1; }
@@ -622,4 +663,9 @@ dialog::backdrop { background: #16282299; }
   .stock-gains .ledger-icon { width: 1.2rem; height: 1rem; }
   .stock-ledger table { font-size: .75rem; }
   .stock-ledger th, .stock-ledger td { padding-inline: .19rem; }
+}
+
+@media (max-width: 22rem) {
+  .game-shell:has(.grain-status) { --top-clearance: calc(var(--edge) + 11.85rem); }
+  .grain-status .work-stat span { font-size: .6rem; white-space: nowrap; }
 }

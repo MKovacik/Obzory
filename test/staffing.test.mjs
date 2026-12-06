@@ -50,7 +50,7 @@ test("a direct move at full capacity replaces only assignments and survives a sa
   assert.deepEqual(state, before);
   assert.equal(moved.events, state.events);
   assert.equal(moved.report, state.report);
-  assert.equal(JSON.parse(serializeGame(moved)).version, 5);
+  assert.equal(JSON.parse(serializeGame(moved)).version, 6);
   assert.deepEqual(deserializeGame(serializeGame(moved)), moved);
 
   for (const [from, to] of [[source, source], [source, occupied], [destination, source],
@@ -165,7 +165,7 @@ test("staffing a quarry can enable a workshop and market in the same forecast", 
     [workshop]: { production: { tools: 1 }, consumption: { wood: 1, stone: 1 } },
     [market]: { production: { food: 4 }, consumption: { tools: 1 } },
   });
-  assert.deepEqual(plan.closing, { food: 2, wood: 0, logs: 0, planks: 0, stone: 1, tools: 0, blocks: 0 });
+  assert.deepEqual(plan.closing, { food: 2, grain: 0, wood: 0, logs: 0, planks: 0, stone: 1, tools: 0, blocks: 0 });
 });
 
 test("a logging worker affects nearby manual gather but creates no seasonal stock movement", () => {
@@ -208,7 +208,7 @@ test("legacy saves migrate deterministically, while explicit staffing is preserv
   assert.deepEqual(deserializeGame(serializeGame(emptyAssignments)), emptyAssignments);
 
   const current = JSON.parse(serializeGame(restored));
-  assert.equal(current.version, 5);
+  assert.equal(current.version, 6);
   for (const assignments of [undefined, [], { 12: false }, { "012": true }, { 99999: true },
     { [houseOne]: true }, { ...restored.assignments, [secondQuarry]: true }]) {
     const invalid = { ...current, progress: { ...current.progress, assignments } };

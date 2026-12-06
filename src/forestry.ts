@@ -1,5 +1,6 @@
+import { deliveryRoutes } from "./delivery-routes.ts";
 import type { GameState } from "./game.ts";
-import { bridgeBanks, neighbors, type Tile } from "./map.ts";
+import { neighbors, type Tile } from "./map.ts";
 
 export const MAX_FOREST_TIMBER = 8;
 export const HOME_TIMBER_CAPACITY = 8;
@@ -68,50 +69,8 @@ export function loggingMode(state: GameState, tile: number): LoggingMode {
   return state.forestry.modes[tile] ?? "harvest";
 }
 
-function timberRoutes(state: GameState) {
-  const { tiles } = state.valley;
-  const open = (tile: number) => tiles[tile].terrain === "meadow" && !state.buildings[tile];
-  const crossings = new Map<number, readonly [number, number]>();
-  for (const [id, building] of Object.entries(state.buildings)) {
-    if (building.type !== "bridge") continue;
-    const tile = Number(id);
-    const banks = bridgeBanks(tiles, tile);
-    if (banks?.every(open)) crossings.set(tile, banks);
-  }
-  const searches = new Map<number, Map<number, number | undefined>>();
-  function search(origins: readonly number[], blocked?: number) {
-    const queue = [...origins];
-    const previous = new Map<number, number | undefined>(origins.map(origin => [origin, undefined]));
-    for (let index = 0; index < queue.length; index++) {
-      const current = queue[index];
-      for (const next of crossings.get(current) ?? neighbors(tiles, current)) {
-        if (next === blocked || previous.has(next)) continue;
-        const crossing = crossings.get(next)?.includes(current);
-        const traversable = open(next) || crossing;
-        const destination = tiles[next].terrain === "forest" || (state.buildings[next] && tiles[next].terrain === "meadow");
-        if (!traversable && !destination) continue;
-        previous.set(next, current);
-        if (traversable) queue.push(next);
-      }
-    }
-    return previous;
-  }
-  function path(origin: number, destination: number): number[] | undefined {
-    let previous = searches.get(origin);
-    if (!previous) {
-      previous = search([origin]);
-      searches.set(origin, previous);
-    }
-    if (!previous.has(destination)) return;
-    const path: number[] = [];
-    for (let tile: number | undefined = destination; tile !== undefined; tile = previous.get(tile)) path.push(tile);
-    return path.reverse();
-  }
-  return { path, search };
-}
-
 export function timberYardAccess(state: GameState) {
-  const { search } = timberRoutes(state);
+  const { search } = deliveryRoutes(state);
   const origins = yards(state);
   const reachable = search(origins);
   return {
@@ -136,7 +95,7 @@ export function timberYardAccess(state: GameState) {
 function closestYard(
   yards: readonly number[],
   forestOrMill: number,
-  route: ReturnType<typeof timberRoutes>["path"],
+  route: ReturnType<typeof deliveryRoutes>["path"],
   eligible: (yard: number) => boolean = () => true,
   priority: (yard: number) => number = () => 0,
 ) {
@@ -157,7 +116,7 @@ function cutStand(forestry: Forestry, tile: number, yard: number, count: number)
 export function manualTimber(state: GameState, forest: number) {
   const standing = forestTimber(state, forest);
   if (!standing) return { reason: "This stand is depleted. Let it recover or assign a logging worker to replant." };
-  const { path: route } = timberRoutes(state);
+  const { path: route } = deliveryRoutes(state);
   const storage = yards(state);
   const deliverable = (yard: number) => Math.min(GATHER_LOGS, standing, timberYardCapacity(state, yard) - timberAtYard(state, yard));
   const delivery = closestYard(storage, forest, route, yard => deliverable(yard) > 0, deliverable);
@@ -181,7 +140,7 @@ export function planTimber(state: GameState, winterFuel: number) {
 
   const forestry = { ...state.forestry, stands: { ...state.forestry.stands }, yards: { ...state.forestry.yards }, cuts: { ...state.forestry.cuts } };
   const { tiles } = state.valley;
-  const { path: route } = timberRoutes(state);
+  const { path: route } = deliveryRoutes(state);
   const storage = yards(state);
   const logging = Object.keys(state.buildings).map(Number).filter(tile => state.buildings[tile].type === "logging");
   const available = (yard: number) => forestry.yards[yard] ?? 0;

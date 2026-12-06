@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { AnimationMixer, Group, Mesh } from "three";
 import { activityRoutes } from "../src/activity-routes.ts";
-import { createInitialGameState } from "../src/game.ts";
+import { createInitialGameState, forecastSeason, grainStoreCapacity } from "../src/game.ts";
 import { indexAt, neighbors, worldPosition } from "../src/map.ts";
 import { createMapActivity } from "../src/map-activity.ts";
 
@@ -245,7 +245,7 @@ test("forestry workers haul logs using the forecast route and stop when the yard
   const activity = createMapActivity(() => {
     const object = new Group();
     return { object, mixer: new AnimationMixer(object) };
-  }, new Mesh(), lumber);
+  }, new Mesh(), { logs: lumber });
   activity.show(state);
   const load = activity.group.getObjectByName("Lumber");
   assert.equal(load.visible, true);
@@ -282,4 +282,63 @@ test("a sawmill hauls from its supplying yard and replanting appears only for ac
   assert.deepEqual(activityRoutes(state).map(route => route.role), ["resident", "worker"]);
   state.season = "winter";
   assert.deepEqual(activityRoutes(state).map(route => route.role), ["resident"]);
+});
+
+test("harvest hauling follows delivered grain to the receiving storage", () => {
+  const { state, home, bridge, well: field } = bridgeSettlement();
+  state.mode = "open-ended";
+  state.season = "autumn";
+  state.grain = 0;
+  state.grainStores = {};
+  state.buildings[field] = { type: "field", sown: true };
+  state.assignments[field] = true;
+  assert.deepEqual(activityRoutes(state).map(route => route.role), ["resident"]);
+
+  state.buildings[bridge] = { type: "bridge", sown: false };
+  assert.equal(forecastSeason(state).grain.deliveries[0].store, home);
+  const crossing = activityRoutes(state).find(route => route.cargo === "grain");
+  assert.ok(crossing);
+  const [x, z] = worldPosition(state.valley.tiles[bridge]);
+  assert.deepEqual(crossing.points.find(point => point[2] !== undefined), [x + 1.14, z, .022]);
+  assertWalkable(state, [crossing]);
+
+  state.grain = grainStoreCapacity(state, home);
+  state.grainStores[home] = state.grain;
+  assert.deepEqual(activityRoutes(state).map(route => route.role), ["resident"]);
+
+  const granary = indexAt(7, 9);
+  state.buildings[granary] = { type: "granary", sown: false };
+  assert.equal(forecastSeason(state).grain.deliveries[0].store, granary);
+  const local = activityRoutes(state).find(route => route.cargo === "grain");
+  assert.ok(local);
+  assert.ok(local.points.every(point => point[2] === undefined));
+  const [gx, gz] = worldPosition(state.valley.tiles[granary]);
+  const [endX, endZ] = local.points.at(-1);
+  assert.ok(Math.hypot(endX - gx, endZ - gz) < 1.2);
+  delete state.assignments[field];
+  assert.deepEqual(activityRoutes(state).map(route => route.role), ["resident"]);
+});
+
+test("home delivery only appears for externally supplied grain cooked as meals", () => {
+  const { state, home, bridge, well: otherHouse } = bridgeSettlement();
+  state.mode = "open-ended";
+  state.buildings[otherHouse] = { type: "house", sown: false };
+  state.households = 2;
+  state.food = 0;
+  state.grain = 4;
+  state.grainStores = { [home]: 4 };
+  assert.equal(forecastSeason(state).grain.mealDeliveries[0].house, home);
+  assert.deepEqual(activityRoutes(state).map(route => route.role), ["resident", "resident"]);
+
+  state.buildings[bridge] = { type: "bridge", sown: false };
+  assert.ok(forecastSeason(state).grain.mealDeliveries.some(delivery => delivery.house === otherHouse && delivery.store === home));
+  const [resident, delivery] = activityRoutes(state);
+  const [x, z] = worldPosition(state.valley.tiles[bridge]);
+  assert.equal(resident.role, "resident");
+  assert.equal(delivery.cargo, "grain");
+  assert.deepEqual(delivery.points.find(point => point[2] !== undefined), [x - 1.14, z, .022]);
+  assertWalkable(state, [delivery]);
+
+  state.food = 2;
+  assert.deepEqual(activityRoutes(state).map(route => route.role), ["resident", "resident"]);
 });

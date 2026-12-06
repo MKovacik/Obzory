@@ -1,5 +1,5 @@
 import {
-  EAST_BANK_RESTRICTION, LOGGING_YARD_RESTRICTION, SAWMILL_YARD_RESTRICTION, buildingSiteChecker,
+  EAST_BANK_RESTRICTION, FIELD_STORE_RESTRICTION, LOGGING_YARD_RESTRICTION, SAWMILL_YARD_RESTRICTION, buildingSiteChecker,
   buildingTerrainRestriction, constructionRestriction,
   requiresBridge, type BuildingType, type GameState,
 } from "./game.ts";
@@ -21,15 +21,15 @@ export function buildingLocations(state: GameState, building: BuildingType, sele
     return reason ? { ids: [], reason } : { ids: [selectedTile] };
   }
 
-  let yardAccessReason: string | undefined;
+  let accessReason: string | undefined;
   const ids = state.valley.tiles.flatMap((_, tile) => {
     const reason = checkSite(tile);
-    if (reason === SAWMILL_YARD_RESTRICTION || reason === LOGGING_YARD_RESTRICTION) yardAccessReason = reason;
+    if (reason === SAWMILL_YARD_RESTRICTION || reason === LOGGING_YARD_RESTRICTION || reason === FIELD_STORE_RESTRICTION) accessReason = reason;
     return reason ? [] : [tile];
   });
 
   if (!ids.length) {
-    if (yardAccessReason) return { ids, reason: yardAccessReason };
+    if (accessReason) return { ids, reason: accessReason };
     if (building !== "bridge" && state.valley.tiles.some((_, tile) =>
       !state.buildings[tile] && !buildingTerrainRestriction(state, tile, building) && requiresBridge(state, tile))) {
       return { ids, reason: EAST_BANK_RESTRICTION };

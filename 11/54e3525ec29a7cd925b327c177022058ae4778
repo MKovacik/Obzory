@@ -1,0 +1,72 @@
+src/game.ts
+  s_8fce1bb0025429::t_c120ed266dcb31 27,172-174
+  s_8fce1bb0025429::t_866bed1f9b83bd 34,80,96,105,132-133,136-143,146,148-157,205,209,268-272,274-275,303
+  s_8fce1bb0025429::t_cb15ef9a255f7f 181-183
+  s_8fce1bb0025429::t_05598a7c81b61b 335,337,340-359,361-369,373,375-381,386-389,391-401,404,406,410,415-421,425,428-429,438,440,443,446,450,481-486,493-494
+  s_8fce1bb0025429::t_e5e9fdc19d592f 23-24,28-30,144-145,169,171,177-180,195-199,273,492
+  s_e2d9f486955bea::t_c64deafa6e40b5 147
+src/main.ts
+  s_8fce1bb0025429::t_47e48f3c74bb04 2-5,62-67,169,187,234-281,316,318-319,333-334,343-358,360-379,391,393,396,400-402,404-408,749,758,851-854
+  s_8fce1bb0025429::t_76bdfacde09d34 282,317,359,787-790
+  s_8fce1bb0025429::t_5da9ae48efdaec 172-173,336
+  s_8fce1bb0025429::t_94d05a18676beb 403
+  s_e2d9f486955bea::t_38591affe3a134 791
+docs/architecture.md
+  s_8fce1bb0025429::t_d6cacbe607b65b 21
+test/staffing.test.mjs
+  s_8fce1bb0025429::t_eab72148a397cd 1-3,5-52,56-61,69-160
+  s_8fce1bb0025429::t_c120ed266dcb31 4,53-55,62-68
+src/style.css
+  s_8fce1bb0025429::t_aa460a90c3d74b 370-385,388-389,395,404-408,489-495
+  s_8fce1bb0025429::t_76bdfacde09d34 386-387
+docs/README.md
+  s_8fce1bb0025429::t_ae35369521031c 5
+docs/settlement-economy.md
+  s_8fce1bb0025429::t_ae35369521031c 19-20
+src/save.ts
+  s_8fce1bb0025429::t_eba86e971ddedc 130
+  s_8fce1bb0025429::t_6aa3b9b8053fcc 2-3,9-16,73-74,129,131-140,142
+docs/settlement-workforce.md
+  s_8fce1bb0025429::t_dfe099b91d5762 24
+  s_8fce1bb0025429::t_ae35369521031c 1-23,25-32
+src/activity-routes.ts
+  s_8fce1bb0025429::t_eb1b2e448f90a4 1,4,21,83-86,110-111,113-132
+src/map-activity.ts
+  s_8fce1bb0025429::t_eb1b2e448f90a4 15-20,28,70-72,75-76
+index.html
+  s_8fce1bb0025429::t_47e48f3c74bb04 104-108,113-124
+  s_8fce1bb0025429::t_76bdfacde09d34 109-112,125,137
+src/preview.ts
+  s_8fce1bb0025429::t_eb1b2e448f90a4 9,277-278
+test/game.test.mjs
+  s_8fce1bb0025429::t_eba86e971ddedc 3,143-144,237,243,256,282,284-285,287,301,312-313,329,351,354-358,373,385
+README.md
+  s_8fce1bb0025429::t_ae35369521031c 13,41
+test/activity-routes.test.mjs
+  s_8fce1bb0025429::t_e9e495fd638e34 34-38,85,111-116,118-131,133-136,138-140,142-143,146
+  s_8fce1bb0025429::t_31b9663c3379b7 3,7,147-162
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1154e3525ec29a7cd925b327c177022058ae4778",
+  "prompts": {},
+  "sessions": {
+    "s_8fce1bb0025429": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2464f-339d-7d51-b0b1-254417277f4e",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Michal Kovacik <michal.kovacik@telekom.com>"
+    },
+    "s_e2d9f486955bea": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f0b1-c13e-7de3-abc4-947e10fffd50",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Michal Kovacik <michal.kovacik@telekom.com>"
+    }
+  }
+}

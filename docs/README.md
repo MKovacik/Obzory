@@ -1,6 +1,8 @@
 # Project documentation
 
 - [Game design](game-design.md) covers the prototype goals, seasonal turns, settlement economy, events, and map generation.
+- [Living settlements and production chains](living-settlements.md) proposes how workers, land, transport, storage, and production should interact on the map.
+- [Food production and winter reserves](food-production.md) proposes grain storage, milling and baking, and seasonal alternatives from forests and waterways.
 - [Historical growth from homestead to city](settlement-growth.md) defines growth stages, upgrades, open-ended play, and the next design milestones.
 - [Settlement growth research](research-settlement-growth.md) compares housing, civic tiers, land expansion, and continued play across city builders.
 - [City governance research](research-city-governance.md) explores public services, taxes, the treasury, and policies for a mayor and council.

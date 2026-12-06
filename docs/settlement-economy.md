@@ -15,13 +15,14 @@ House I provides room for one household. House II doubles that capacity on the s
 
 ## Construction and operation
 
-All buildings occupy an empty meadow hex. The road and other buildings occupy their hexes. Adjacency means sharing a hex edge. Building cards show the cost, benefit, and the condition that prevents construction. When the player selects a site first, the card evaluates that site and places the building there. The general catalogue lets the player choose a building and then a highlighted site.
+Buildings occupy an empty meadow hex. Bridges occupy a river hex with clear meadow landings on both banks. A completed bridge opens the east bank for construction and keeps its two landings free for crossing. Existing buildings on the east bank remain valid when loading older saves. Adjacency means sharing a hex edge. Building cards show the cost, benefit, and the condition that prevents construction. When the player selects a site first, the card evaluates that site and places the building there. The general catalogue lets the player choose a building and then a highlighted site.
 
 Fields, logging sites, quarries, watermills, workshops, markets, and masonry sites require one worker for the work listed below. Manage staffing and check the seasonal forecast in City. [Workforce rules](settlement-workforce.md)
 
 | Building | Work | Wood | Stone | Tools | Availability and operation |
 | --- | ---: | ---: | ---: | ---: | --- |
 | House | 2 | 3 | 0 | 0 | Makes room for one household. |
+| Bridge | 3 | 4 | 0 | 0 | Connects both sides of the river and opens the east bank for building. Choose a river hex with two clear meadow landings. |
 | Field | 2 | 0 | 0 | 0 | Sown each spring, including when built in spring. Yields 8 food at the end of autumn, or 10 beside a river. A riverside field also makes flood events possible. |
 | Logging site | 2 | 2 | 0 | 0 | Build beside a forest. Gathering costs one work point and normally yields 3 wood. Forests within two hexes of one or more logging sites yield 4. |
 | Granary | 3 | 4 | 0 | 0 | One granary prevents harvest spoilage. Without it, lose 1 food per started block of 8 harvested food, up to 3 per autumn. Food acquired by trade is unaffected. |

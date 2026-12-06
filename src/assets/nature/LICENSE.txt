@@ -1,0 +1,13 @@
+Bush with Berries and Deer by Quaternius
+
+Licensed under Creative Commons Zero 1.0 Universal (CC0-1.0).
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Bush with Berries: https://poly.pizza/m/TSbIxkDtxF
+Source GLB: https://static.poly.pizza/30a7c72d-c014-40c4-8e1d-aaa949ebc465.glb
+
+Deer: https://poly.pizza/m/T6Cs7tmMHJ
+Source GLB: https://static.poly.pizza/4b6c2a41-43c7-404c-ae37-e8c4645ff93b.glb
+Original pack: https://quaternius.com/packs/ultimateanimatedanimals.html
+
+The bundled Deer keeps the original meshes and rig and the Walk, Eating, and Idle animation clips. Other clips were removed and the binary buffers were repacked.

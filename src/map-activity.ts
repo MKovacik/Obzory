@@ -12,11 +12,12 @@ type Actor = ActorModel & {
 };
 
 const PAUSE = .65;
+const GROUND_HEIGHT = .022;
 const SPEED = { resident: .63, farmer: .48, worker: .53, hauler: .5 };
 
 function sameRoute(a: ActivityRoute, b: ActivityRoute): boolean {
   return a.role === b.role && a.points.length === b.points.length
-    && a.points.every(([x, z], index) => x === b.points[index][0] && z === b.points[index][1]);
+    && a.points.every(([x, z, y], index) => x === b.points[index][0] && z === b.points[index][1] && y === b.points[index][2]);
 }
 
 export function createMapActivity(create: (role: ActivityRole) => ActorModel, wheelbarrow: Mesh) {
@@ -54,15 +55,15 @@ export function createMapActivity(create: (role: ActivityRole) => ActorModel, wh
     const index = end >= 1 ? end : end === -1 ? actor.points.length - 1 : 1;
     const start = actor.distances[index - 1];
     const ratio = (distance - start) / (actor.distances[index] - start);
-    const [x, z] = actor.points[index - 1];
-    const [toX, toZ] = actor.points[index];
+    const [x, z, y = GROUND_HEIGHT] = actor.points[index - 1];
+    const [toX, toZ, toY = GROUND_HEIGHT] = actor.points[index];
     const dx = toX - x;
     const dz = toZ - z;
     const heading = Math.atan2(dx, dz) + (outbound ? 0 : Math.PI);
     const angle = heading - actor.object.rotation.y;
     const turn = Math.atan2(Math.sin(angle), Math.cos(angle));
     actor.object.rotation.y += turn * (seconds ? Math.min(1, seconds * 10) : 1);
-    actor.object.position.set(x + dx * ratio, .022, z + dz * ratio);
+    actor.object.position.set(x + dx * ratio, y + (toY - y) * ratio, z + dz * ratio);
     if (time < actor.walkTime) actor.mixer.update(seconds);
   }
 

@@ -1,7 +1,7 @@
 import {
   BUILDINGS, RESOURCE_KEYS, SEASONS, VILLAGE_GOAL, WORKER_BUILDINGS, buildingBenefit, buildingLevel,
-  buildingStatus, completedWinters, createInitialGameState, forecastSeason, housingCapacity, isStaffed,
-  performAction, previewAction, settlementStage, suppliedWinters, upgradeChecks, upgradeSpec, workBudget,
+  buildingStatus, completedWinters, createInitialGameState, forecastSeason, housingCapacity, isBridgeLanding, isStaffed,
+  performAction, previewAction, requiresBridge, settlementStage, suppliedWinters, upgradeChecks, upgradeSpec, workBudget,
   workerCapacity, workersAssigned,
   type Action, type ActionPreview, type Building, type BuildingType, type GameMode, type GameState,
   type Resource, type SeasonReport, type Stock,
@@ -770,23 +770,25 @@ function drawOutcome(): void {
 function drawTile(): void {
   const tile = state.valley.tiles[selected];
   const building = state.buildings[selected];
-  const terrain = tile.road ? "Road" : capitalize(tile.terrain);
+  const terrain = capitalize(tile.terrain);
   element("tile-title").textContent = building ? buildingName(building) : terrain;
   const riverside = borders(state.valley.tiles, selected, "river");
-  element("tile-details").textContent = [building && terrain, riverside && "Riverside"].filter(Boolean).join(" · ");
+  const blockedBank = !building && buildable(tile) && requiresBridge(state, selected);
+  const bridgeLanding = !building && isBridgeLanding(state, selected);
+  element("tile-details").textContent = [building && terrain, bridgeLanding && "Bridge landing", riverside && "Riverside"].filter(Boolean).join(" · ");
   const confirmation = element("tile-confirmation");
   confirmation.hidden = selected !== lastConstruction?.tile;
   confirmation.textContent = confirmation.hidden ? "" : lastConstruction?.message ?? "";
   const effects = {
     meadow: riverside ? "An open site for construction. Fields beside a river produce more food and expose supplies to flood events." : "An open site for construction.",
     forest: "Gather wood here for construction and winter fuel.",
-    river: "Fields beside the river produce more food and expose supplies to flood events.",
+    river: "Build a bridge here to connect the two banks wherever the river has suitable landings.",
     lake: "A lake. Build on a nearby open meadow.",
     hill: "A hillside. Build on a nearby open meadow.",
     mountain: "Rocky ground. Build on a nearby open meadow.",
   };
   const benefit = building ? buildingBenefit(state, building.type, selected, building)
-    : tile.road ? "The road occupies this hex. Build on a nearby open meadow." : effects[tile.terrain];
+    : bridgeLanding ? "Keep this bridge landing clear for crossing." : effects[tile.terrain];
   element("tile-effect").textContent = benefit;
   const operating = building ? buildingStatus(state, selected) : "";
   const current = element("tile-building-status");
@@ -799,7 +801,14 @@ function drawTile(): void {
     actions.append(upgrade);
   } else if (tile.terrain === "forest") {
     actions.append(gameActionRow("Gather wood", { type: "gather", tile: selected }));
-  } else if (buildable(tile) && !building && !state.outcome) {
+  } else if (!building && tile.terrain === "river" && !state.outcome) {
+    actions.append(gameActionRow("Build bridge", { type: "build", tile: selected, building: "bridge" }));
+  } else if (blockedBank && !state.outcome) {
+    element("tile-effect").textContent = "Build a bridge to reach the east bank.";
+    const { ids, reason } = buildingLocations(state, "bridge");
+    actions.append(actionRow("Find a bridge site", costLabel(BUILDINGS.bridge),
+      "Highlights river hexes with a landing on each bank.", () => beginPlacement("bridge", ids), reason));
+  } else if (buildable(tile) && !building && !bridgeLanding && !state.outcome) {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = "Choose a building";
@@ -823,6 +832,17 @@ function nearestSite(ids: readonly number[]): number | null {
     }
   }
   return closest;
+}
+
+function beginPlacement(building: BuildingType, ids: number[]): void {
+  const focusNearest = building === "quarry" || building === "watermill" || building === "bridge";
+  const focused = ids.includes(selected) ? selected : focusNearest ? nearestSite(ids) : null;
+  if (focused !== null) selected = focused;
+  placement = { building, eligible: ids, focused, hovered: null };
+  showPanel(null);
+  if (focused !== null) view?.revealTile(focused);
+  announce(`Placing ${BUILDINGS[building].name}. Pick a highlighted hex, or use the arrow keys and press Enter to build.`);
+  canvas.focus();
 }
 
 function drawCatalogue(): void {
@@ -864,14 +884,7 @@ function drawCatalogue(): void {
         submit({ type: "build", tile, building });
         return;
       }
-      const focused = ids.includes(selected) ? selected
-        : building === "quarry" || building === "watermill" ? nearestSite(ids) : null;
-      if (focused !== null) selected = focused;
-      placement = { building, eligible: ids, focused, hovered: null };
-      showPanel(null);
-      if (focused !== null) view?.revealTile(focused);
-      announce(`Placing ${spec.name}. Pick a highlighted hex, or use the arrow keys and press Enter to build.`);
-      canvas.focus();
+      beginPlacement(building, ids);
     });
     catalogue.append(card);
   }

@@ -4,12 +4,14 @@ import {
   buildingLevel, buildingStatus, completedWinters, createInitialGameState, forecastSeason,
   housingCapacity, isStaffed, performAction, previewAction, settlementStage, suppliedWinters, upgradeChecks, workBudget,
 } from "../src/game.ts";
+import { generateValley } from "../src/map.ts";
 import { buildingLocations } from "../src/placement.ts";
 import { deserializeGame, serializeGame } from "../src/save.ts";
 
 const end = { type: "end" };
 const house = { type: "upgrade", tile: 492 };
-const hall = { type: "upgrade", tile: 16 };
+const hall = { type: "upgrade", tile: 34 };
+const masonry = 35;
 
 function actions(initial) {
   let state = initial;
@@ -37,7 +39,7 @@ function establishTownship() {
 
   // Both riverside fields sow in spring. The summer quarry output funds the workshop.
   game.build("field", 13);
-  game.build("field", 15);
+  game.build("field", 44);
   game.build("house", 2);
   game.build("quarry", 32);
   game.build("quarry", 33);
@@ -108,15 +110,15 @@ test("seed 42 reaches City and produces dressed stone after the second winter", 
   assert.equal(buildingLocations(game.state, "masonry").reason, "Not enough stone.");
   game.gather(4);
   game.act(end);
-  game.build("masonry", 17);
-  assert.equal(isStaffed(game.state, 17), true);
-  assert.equal(buildingStatus(game.state, 17), "Idle in winter");
+  game.build("masonry", masonry);
+  assert.equal(isStaffed(game.state, masonry), true);
+  assert.equal(buildingStatus(game.state, masonry), "Idle in winter");
   assert.equal(forecastSeason(game.state).production.blocks, 0);
   game.gather(2);
   game.act(end);
   assert.deepEqual([game.state.year, game.state.season, game.state.workPoints, game.state.outcome], [3, "spring", 10, null]);
   assert.equal(completedWinters(game.state), 2);
-  assert.deepEqual(forecastSeason(game.state).byBuilding[17], { production: { blocks: 2 }, consumption: { stone: 2, tools: 1 } });
+  assert.deepEqual(forecastSeason(game.state).byBuilding[masonry], { production: { blocks: 2 }, consumption: { stone: 2, tools: 1 } });
   game.act(end);
   assert.equal(game.state.blocks, 2);
   assert.equal(game.state.report.stock.production.blocks, 2);
@@ -133,11 +135,11 @@ test("Masonry obeys worker availability, emergency tool priority, and hex order"
   game.act(hall);
   game.gather(4);
   game.act(end);
-  game.build("masonry", 17);
+  game.build("masonry", masonry);
   game.gather(2);
   game.act(end);
   const spring = game.state;
-  const extraMasonry = 18;
+  const extraMasonry = 36;
   const crowded = {
     ...spring,
     food: 0,
@@ -149,22 +151,22 @@ test("Masonry obeys worker availability, emergency tool priority, and hex order"
   const before = forecastSeason(crowded);
   assert.equal(before.byBuilding[12].consumption.tools, 1);
   assert.equal(before.production.blocks, 0);
-  assert.match(buildingStatus(crowded, 17, before), /Awaiting/);
+  assert.match(buildingStatus(crowded, masonry, before), /Awaiting/);
   const assignments = { ...crowded.assignments };
-  delete assignments[17];
+  delete assignments[masonry];
   const moved = performAction({ ...crowded, assignments }, {
-    type: "move-worker", from: 12, to: 17,
+    type: "move-worker", from: 12, to: masonry,
   });
   assert.equal(isStaffed(moved, 12), false);
-  assert.deepEqual(forecastSeason(moved).byBuilding[17], { production: { blocks: 2 }, consumption: { stone: 2, tools: 1 } });
+  assert.deepEqual(forecastSeason(moved).byBuilding[masonry], { production: { blocks: 2 }, consumption: { stone: 2, tools: 1 } });
   assert.equal(forecastSeason(moved).byBuilding[extraMasonry], undefined);
 });
 
 test("explicit v3 staffing and the two-winter ending survive migration", () => {
-  const game = actions(createInitialGameState(42));
+  const game = actions({ ...createInitialGameState(42), valley: generateValley(42, 1) });
   game.build("field", 13);
-  game.build("field", 15);
-  game.staff(15, false);
+  game.build("field", 44);
+  game.staff(44, false);
   game.act(end);
   const original = game.state;
   const legacy = JSON.parse(serializeGame(original));

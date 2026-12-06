@@ -1,6 +1,7 @@
 import {
-  Box3, CircleGeometry, Color, DirectionalLight, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
-  Object3D, OrthographicCamera, Plane, Raycaster, RingGeometry, Scene, Vector2, Vector3, WebGLRenderer, type Material,
+  Box3, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, DirectionalLight, Float32BufferAttribute, Group,
+  HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, OrthographicCamera,
+  Plane, Raycaster, RingGeometry, Scene, Vector2, Vector3, WebGLRenderer, type Material,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -9,6 +10,7 @@ import { loadActivityModels } from "./activity-models.ts";
 import { RESOURCE_KEYS, type Building, type BuildingType, type GameState } from "./game.ts";
 import { MAP_SIZE, worldPosition, type Tile } from "./map.ts";
 import { createMapActivity } from "./map-activity.ts";
+import { loadMapNature } from "./map-nature.ts";
 
 const files = import.meta.glob<string>("./assets/kaykit/*.gltf", { query: "?raw", import: "default", eager: true });
 const buildings: Record<BuildingType, string> = {
@@ -16,6 +18,7 @@ const buildings: Record<BuildingType, string> = {
   granary: "building_home_B_yellow", well: "building_well_red",
   quarry: "building_mine_yellow", watermill: "building_watermill_blue", workshop: "building_blacksmith_red",
   market: "building_market_green", townHall: "building_tavern_blue", masonry: "building_blacksmith_yellow",
+  bridge: "building_bridge_A",
 };
 const upgradedBuildings = { "house-2": "building_home_B_red", "townHall-2": "building_castle_blue" };
 const resources = {
@@ -49,7 +52,7 @@ function renderThumbnails(renderer: WebGLRenderer, models: ReadonlyMap<string, M
 
   function snapshot(name: string, withBase: boolean): string {
     subject.clear();
-    if (withBase) subject.add(models.get("hex_grass")!.clone());
+    if (withBase) subject.add(models.get(name === buildings.bridge ? "hex_water" : "hex_grass")!.clone());
     subject.add(models.get(name)!.clone());
     const bounds = new Box3().setFromObject(subject);
     const center = bounds.getCenter(new Vector3());
@@ -68,17 +71,55 @@ function renderThumbnails(renderer: WebGLRenderer, models: ReadonlyMap<string, M
   return { cards, icons };
 }
 
-function ground(tile: Tile): [string, number] {
-  if (tile.riverEdges) {
-    const [a, b] = tile.riverEdges;
-    const distance = (b - a + 6) % 6;
-    if (distance === 3) return ["hex_river_A", -a * Math.PI / 3];
-    // KayKit's bend connects the faces at 180 and 300 degrees.
-    const first = distance === 2 ? a : b;
-    return ["hex_river_B", -(first - 3) * Math.PI / 3];
+function riverGeometry(tiles: readonly Tile[]): BufferGeometry {
+  const centers = tiles.filter(tile => tile.terrain === "river").map(tile => {
+    const [x, z] = worldPosition(tile);
+    return new Vector3(x, 0, z);
+  });
+  const geometry = new BufferGeometry();
+  if (centers.length < 2) return geometry;
+
+  const sections = new CatmullRomCurve3(centers).getPoints((centers.length - 1) * 8);
+  const shore = new Color(0x9ca85a);
+  const shallow = new Color(0x4ab6db);
+  const deep = new Color(0x2583c1);
+  const profile: [offset: number, height: number, color: Color][] = [
+    [-.87, .007, shore], [-.77, .014, shallow], [-.61, .016, deep], [0, .016, deep],
+    [.61, .016, deep], [.77, .014, shallow], [.87, .007, shore],
+  ];
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  const tangent = new Vector3();
+  const end = sections.length - 1;
+
+  // Extend the first and last sections to the sawtooth edge of the hex board.
+  for (const [row, point] of sections.entries()) {
+    tangent.subVectors(sections[Math.min(end, row + 1)], sections[Math.max(0, row - 1)]).normalize();
+    for (const [offset, height, color] of profile) {
+      const x = point.x - tangent.z * offset;
+      let z = point.z + tangent.x * offset;
+      if (row === 0 || row === end) {
+        const parity = row === 0 ? 0 : (MAP_SIZE - 1) % 2;
+        const edge = (2 - Math.abs(x - (Math.round((x - parity) / 2) * 2 + parity))) / Math.sqrt(3);
+        z = point.z + (row === 0 ? -edge : edge);
+      }
+      positions.push(x, height, z);
+      colors.push(color.r, color.g, color.b);
+    }
+    if (row === end) continue;
+    for (let column = 0; column < profile.length - 1; column++) {
+      const from = row * profile.length + column;
+      const to = from + profile.length;
+      indices.push(from, from + 1, to, from + 1, to + 1, to);
+    }
   }
-  if (tile.road) return ["hex_road_A", -Math.PI / 3];
-  return [tile.terrain === "lake" ? "hex_water" : "hex_grass", 0];
+
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
 export async function mountPreview(canvas: HTMLCanvasElement, select: (id: number) => void, hover: (id: number | null) => void) {
@@ -88,6 +129,10 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
 
   const people = loadActivityModels().catch(error => {
     console.warn("Could not load map activity.", error);
+    return null;
+  });
+  const scenery = loadMapNature().catch(error => {
+    console.warn("Could not load map scenery.", error);
     return null;
   });
   const loader = new GLTFLoader();
@@ -109,6 +154,10 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
     }
     const name = path.split("/").at(-1)!.replace(".gltf", "");
     if (name === upgradedBuildings["townHall-2"]) mesh.geometry.scale(.72, .72, .72);
+    if (name === buildings.bridge) {
+      // The dry land neighbors are on the X axis. Stretch the aligned deck onto both banks.
+      mesh.geometry.rotateY(Math.PI / 3).scale(1.24, 1, 1).translate(0, .015, 0);
+    }
     models.set(name, mesh);
   }));
   const thumbnails = renderThumbnails(renderer, models);
@@ -116,10 +165,12 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
 
   const scene = new Scene();
   const terrain = new Group();
+  const river = new Mesh(new BufferGeometry(), new MeshStandardMaterial({ vertexColors: true, roughness: .88 }));
   const settlement = new Group();
-  const characters = await people;
+  const [characters, nature] = await Promise.all([people, scenery]);
   const activity = characters && createMapActivity(characters.create, models.get("wheelbarrow")!);
   if (activity) scene.add(activity.group);
+  if (nature) scene.add(nature.group);
   const ghost = new Group();
   const ghostModels = new Map<string, Mesh>();
   const marker = new Mesh(new RingGeometry(0.94, 1.07, 6, 1, Math.PI / 6), new MeshBasicMaterial({ color: 0xffe6a1, depthTest: false }));
@@ -140,7 +191,7 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
   let previousCandidates: readonly number[] | undefined;
   const daylight = new DirectionalLight(0xffefd8, 2.4);
   daylight.position.set(-25, 45, 28);
-  scene.add(terrain, settlement, candidates, candidateFill, marker, activeOutline, ghost, daylight, new HemisphereLight(0xf1fffa, 0x596550, 1.9));
+  scene.add(terrain, river, settlement, candidates, candidateFill, marker, activeOutline, ghost, daylight, new HemisphereLight(0xf1fffa, 0x596550, 1.9));
 
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 250);
   const focus = new Vector3();
@@ -175,10 +226,11 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
   }
 
   function activityInView(): boolean {
-    if (!activity || reducedMotion.matches || canvas.hidden || !canvas.clientHeight || zoom > 23) return false;
+    if (reducedMotion.matches || canvas.hidden || !canvas.clientHeight || zoom > 23) return false;
     // Include the ground projection of the angled camera and a margin for entering the view.
     const range = zoom * (canvas.clientWidth / canvas.clientHeight + 1.6) + 2;
-    return activity.group.children.some(child => Math.abs(child.position.x - focus.x) < range && Math.abs(child.position.z - focus.z) < range);
+    const nearby = (child: Object3D) => child.visible && Math.abs(child.position.x - focus.x) < range && Math.abs(child.position.z - focus.z) < range;
+    return (activity?.group.children.some(nearby) ?? false) || (nature?.animals.children.some(nearby) ?? false);
   }
 
   function drawFrame(timestamp: number): void {
@@ -188,7 +240,9 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
     const elapsed = lastMotionFrame === null ? 0 : timestamp - lastMotionFrame;
     const motionDue = animate && (lastMotionFrame === null || elapsed >= 32);
     if (motionDue) {
-      activity?.tick(Math.min(elapsed / 1000, .1));
+      const seconds = Math.min(elapsed / 1000, .1);
+      activity?.tick(seconds);
+      nature?.tick(seconds);
       lastMotionFrame = timestamp;
     } else if (!animate) {
       lastMotionFrame = null;
@@ -264,10 +318,11 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
     if (previousState?.valley !== state.valley) {
       pickable = [];
       clear(terrain);
+      river.geometry.dispose();
+      river.geometry = riverGeometry(state.valley.tiles);
       const placements: Placement[] = [];
       for (const [id, tile] of state.valley.tiles.entries()) {
-        const [name, angle] = ground(tile);
-        placements.push({ name, angle, id, selectable: true });
+        placements.push({ name: tile.terrain === "lake" ? "hex_water" : "hex_grass", angle: 0, id, selectable: true });
         const feature = {
           forest: id % 2 ? "trees_A_medium" : "trees_B_medium",
           hill: "hills_A",
@@ -283,6 +338,7 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
         id: Number(id), angle: 0, name: buildingModel(building),
       })), state);
     }
+    if (previousState?.valley !== state.valley || previousState.buildings !== state.buildings) nature?.show(state);
 
     if (previousState?.valley !== state.valley || previousState.buildings !== state.buildings
       || previousState.season !== state.season || previousState.households !== state.households

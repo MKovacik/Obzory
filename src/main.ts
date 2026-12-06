@@ -1,8 +1,10 @@
 import {
-  BUILDINGS, RESOURCE_KEYS, SEASONS, VILLAGE_GOAL, WORKER_BUILDINGS, buildingBenefit, buildingStatus,
-  createInitialGameState, forecastSeason, isStaffed, performAction, previewAction, settlementStage,
-  workBudget, workerCapacity, workersAssigned,
-  type Action, type ActionPreview, type BuildingType, type GameState, type Resource, type SeasonReport, type Stock,
+  BUILDINGS, RESOURCE_KEYS, SEASONS, VILLAGE_GOAL, WORKER_BUILDINGS, buildingBenefit, buildingLevel,
+  buildingStatus, completedWinters, createInitialGameState, forecastSeason, housingCapacity, isStaffed,
+  performAction, previewAction, settlementStage, suppliedWinters, upgradeChecks, upgradeSpec, workBudget,
+  workerCapacity, workersAssigned,
+  type Action, type ActionPreview, type Building, type BuildingType, type GameMode, type GameState,
+  type Resource, type SeasonReport, type Stock,
 } from "./game.ts";
 import { EVENTS } from "./events.ts";
 import { DIRECTIONS, borders, buildable, indexAt } from "./map.ts";
@@ -36,28 +38,42 @@ const reportDialog = element<HTMLDialogElement>("report-dialog");
 const menuDialog = element<HTMLDialogElement>("menu-dialog");
 const resourceDialog = element<HTMLDialogElement>("resource-dialog");
 const seed = element<HTMLInputElement>("seed");
+const gameMode = element<HTMLSelectElement>("game-mode");
 const file = element<HTMLInputElement>("import-save");
 const status = element("save-status");
+const modeNames: Record<GameMode, string> = {
+  "open-ended": "Open-ended settlement",
+  scenario: "Two-winter challenge",
+};
+const resourceNames: Record<Resource, string> = {
+  food: "Food",
+  wood: "Wood",
+  stone: "Stone",
+  tools: "Tools",
+  blocks: "Dressed stone",
+};
 const resourceDetails: Record<string, string> = {
-  "work-points": "Build, gather wood, and respond to events using work points. The budget starts at 6, or 5 in winter. The second and third households and the Town Hall each add 1 point at the next reset. Spending the last point ends the season.",
+  "work-points": "Build, gather wood, and respond to events using work points. The budget starts at 6, or 5 in winter. The second and third households, the Town Hall, and its upgrade each add 1 point at the next reset. Spending the last point ends the season.",
   food: "Households eat 1 food per season and 2 in winter. Fields sown in spring produce food at the end of autumn.",
   wood: "Use wood for construction and winter heating. Each household needs 2 wood in winter. Select a forest to gather more.",
   stone: "Quarries produce stone outside winter. Use it for buildings and toolmaking.",
-  tools: "Workshops make tools from wood and stone outside winter. Building the market costs a tool. An established market can trade tools for food.",
-  households: "Each house has room for 1 household. A new household can arrive outside winter if a house is free and at least 5 food remains after the season’s consumption.",
+  tools: "Workshops make tools from wood and stone outside winter. Use tools for the market, Town Hall II, and dressing stone. An established market can trade tools for food.",
+  blocks: "Masonry dresses stone using tools after emergency market trades. Keep dressed stone for future civic projects.",
+  households: "A house fits one household and House II fits two. A new household can arrive outside winter when housing is available and at least 5 food remains after meals.",
 };
 const stockUses: Record<Resource, string> = {
   food: "Harvests and trade feed households.",
   wood: "From forests for building, toolmaking, and winter heat.",
-  stone: "From quarries for building and toolmaking.",
-  tools: "From workshops for establishing a market and trading for food.",
+  stone: "From quarries for construction, tools, and masonry.",
+  tools: "From workshops for trade, Town Hall II, and masonry.",
+  blocks: "From masonry for future civic projects.",
 };
-let state = createInitialGameState(randomSeed());
+let state = createInitialGameState(randomSeed(), "open-ended");
 let selected = state.valley.start;
 let panel: "build" | "tile" | null = null;
 let catalogueTile: number | null = null;
 let placement: { building: BuildingType; eligible: number[]; focused: number | null; hovered: number | null } | null = null;
-let justBuilt: number | null = null;
+let lastConstruction: { tile: number; message: string } | null = null;
 let view: Awaited<ReturnType<typeof mountPreview>> | undefined;
 let confirmed: (() => void) | undefined;
 let workerMove: { from: number; completed: boolean } | undefined;
@@ -148,6 +164,7 @@ function openReport(construction = ""): void {
   if (!state.report) return;
   element("report-construction").textContent = construction;
   element("report-construction").hidden = !construction;
+  element("report-back").textContent = cityDialog.open ? "Back to City" : "Back to map";
   if (!reportDialog.open) reportDialog.showModal();
   reportDialog.scrollTop = 0;
   element("report-title").focus();
@@ -165,6 +182,14 @@ function announce(message: string): void {
   element("map-announcement").textContent = message;
 }
 
+function finalScenarioSeason(): boolean {
+  return state.mode === "scenario" && state.season === "winter" && state.year === 2;
+}
+
+function buildingName(building: Building): string {
+  return `${BUILDINGS[building.type].name}${buildingLevel(building) === 2 ? " II" : ""}`;
+}
+
 function submit(action: Action): void {
   const preview = previewAction(state, action);
   if (preview.reason) return;
@@ -176,29 +201,39 @@ function submit(action: Action): void {
     ? { tile: action.tile, assigned: action.assigned, previousClosing: forecastSeason(state).closing } : undefined;
   const apply = () => {
     state = next;
-    if (action.type === "build" || transition) placement = null;
+    if (action.type === "build" || action.type === "upgrade" || transition) placement = null;
     let construction = "";
-    if (action.type === "build") {
-      panel = "tile";
-      catalogueTile = null;
-      selected = action.tile;
-      justBuilt = action.tile;
-      construction = `${BUILDINGS[action.building].name} built.`;
+    if (action.type === "build" || action.type === "upgrade") {
+      const name = buildingName(state.buildings[action.tile]);
+      construction = action.type === "build" ? `${name} built.` : `Upgraded to ${name}.`;
+      lastConstruction = { tile: action.tile, message: construction };
+      if (!cityDialog.open) {
+        panel = "tile";
+        catalogueTile = null;
+        selected = action.tile;
+      }
       announce(construction);
     }
     persist();
     update(staffingChange);
+    if (action.type === "upgrade" && cityDialog.open) {
+      element("city-construction-announcement").textContent = construction;
+      cityDialog.querySelector<HTMLButtonElement>(`[data-worker-map="${action.tile}"]`)?.focus();
+    } else if (action.type === "upgrade") {
+      element("tile-title").focus({ preventScroll: true });
+    }
     if (transition) openReport(construction);
     else if (action.type === "respond") element("report-title").focus({ preventScroll: true });
     else if (action.type === "build") canvas.focus();
   };
 
   if (transition) {
-    const final = state.season === "winter" && state.year === 2;
+    const final = finalScenarioSeason();
     const title = final ? "Finish the scenario?" : "Advance to the next season?";
+    const identity = action.type === "upgrade" ? `Upgrade to ${buildingName(next.buildings[action.tile])}. ` : "";
     const cost = action.type === "end" ? "" : `This action costs ${costLabel(preview)} and uses the rest of your work points. `;
     const label = action.type === "end" ? (final ? "Finish scenario" : "End season") : "Confirm action";
-    schedule(title, cost + preview.effect, label, apply, next, pendingResponses(action));
+    schedule(title, identity + cost + preview.effect, label, apply, next, pendingResponses(action));
   } else {
     apply();
   }
@@ -237,7 +272,7 @@ function thumbnail(src: string | undefined, className: string): HTMLImageElement
 function stockAmounts(stock: Partial<Stock>, showSign = false): string[] {
   return RESOURCE_KEYS.flatMap(resource => {
     const amount = stock[resource] ?? 0;
-    const name = resource === "tools" && Math.abs(amount) === 1 ? "tool" : resource;
+    const name = resource === "tools" && Math.abs(amount) === 1 ? "tool" : resourceNames[resource].toLowerCase();
     return amount ? [`${showSign ? signed(amount) : amount} ${name}`] : [];
   });
 }
@@ -261,7 +296,7 @@ type WorkerMoveAction = Extract<Action, { type: "move-worker" }>;
 
 function workerSiteLabel(id: number): string {
   const tile = state.valley.tiles[id];
-  return `${BUILDINGS[state.buildings[id].type].name} at hex ${tile.q}, ${tile.r}`;
+  return `${buildingName(state.buildings[id])} at hex ${tile.q}, ${tile.r}`;
 }
 
 function openWorkerMove(from: number): void {
@@ -374,7 +409,7 @@ function drawCityForecast(forecast: ReturnType<typeof forecastSeason> | undefine
     name.scope = "row";
     const image = thumbnail(view?.thumbnails.icons.get(resource), "ledger-icon");
     if (image) name.append(image);
-    name.append(capitalize(resource));
+    name.append(resourceNames[resource]);
     row.append(name);
     const made = row.insertCell();
     made.dataset.forecastValue = "made";
@@ -391,6 +426,67 @@ function drawCityForecast(forecast: ReturnType<typeof forecastSeason> | undefine
   element("city-forecast-values").replaceChildren(...rows);
 }
 
+function upgradeChecklist(tile: number): HTMLLIElement[] {
+  return upgradeChecks(state, tile).map(check => {
+    const item = document.createElement("li");
+    item.dataset.met = String(check.met);
+    const status = document.createElement("span");
+    status.className = "visually-hidden";
+    status.textContent = check.met ? "Met. " : "Needed. ";
+    item.append(status, check.label);
+    return item;
+  });
+}
+
+function upgradeDetails(tile: number, entry: "city" | "tile"): HTMLElement | undefined {
+  const spec = upgradeSpec(state.buildings[tile]);
+  if (!spec || state.outcome) return;
+  const action = { type: "upgrade", tile } as const;
+  const preview = previewAction(state, action);
+  const details = document.createElement("div");
+  details.className = "building-upgrade";
+  const description = paragraph(spec.description);
+  const checks = document.createElement("ul");
+  checks.className = "upgrade-checks";
+  checks.setAttribute("aria-label", `${spec.name} requirements`);
+  checks.append(...upgradeChecklist(tile));
+  const cost = paragraph(costLabel(spec));
+  cost.className = "upgrade-cost";
+  cost.id = `${entry}-upgrade-cost-${tile}`;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.disabled = Boolean(preview.reason);
+  button.className = "upgrade-button";
+  button.textContent = `Upgrade to ${spec.name}`;
+  button.setAttribute(`data-${entry}-upgrade`, String(tile));
+  button.setAttribute("aria-describedby", cost.id);
+  button.addEventListener("click", () => submit(action));
+  details.append(description, checks, cost);
+  const note = preview.reason ?? (preview.work === state.workPoints ? "Uses the last work points and ends the season." : "");
+  if (note) {
+    const notice = paragraph(note);
+    notice.className = "upgrade-note";
+    notice.id = `${entry}-upgrade-note-${tile}`;
+    details.append(notice);
+    button.setAttribute("aria-describedby", `${cost.id} ${notice.id}`);
+  }
+  details.append(button);
+  return details;
+}
+
+function drawCityGrowth(townHall: number | undefined): void {
+  const spec = townHall === undefined ? undefined : upgradeSpec(state.buildings[townHall]);
+  const growth = element("city-growth");
+  growth.hidden = !spec || Boolean(state.outcome);
+  if (growth.hidden || townHall === undefined || !spec) return;
+  element("city-growth-description").textContent = spec.description;
+  element("city-growth-checks").replaceChildren(...upgradeChecklist(townHall));
+  const winters = completedWinters(state);
+  element("city-growth-winters").textContent = winters === 0 ? "Finish a winter with enough food and heat."
+    : `${suppliedWinters(state)} of ${winters} completed ${winters === 1 ? "winter" : "winters"} fully supplied.`;
+  element("city-show-town-hall").dataset.townHall = String(townHall);
+}
+
 function drawCity(change?: StaffingChange): void {
   const workerSelector = change ? `button[data-worker-tile="${change.tile}"]` : "";
   const previousTop = change ? cityDialog.querySelector(workerSelector)?.getBoundingClientRect().top : undefined;
@@ -402,28 +498,34 @@ function drawCity(change?: StaffingChange): void {
   const stage = settlementStage(state);
   const buildings = Object.entries(state.buildings);
   const canMove = buildings.some(([id, building]) => WORKER_BUILDINGS.has(building.type) && !isStaffed(state, Number(id)));
-  const houses = buildings.filter(([, building]) => building.type === "house").length;
+  const houses = housingCapacity(state);
   const vacancy = houses - state.households;
   const next = SEASONS[(SEASONS.indexOf(state.season) + 1) % SEASONS.length];
-  const finalSeason = state.year === 2 && state.season === "winter";
+  const finalSeason = finalScenarioSeason();
   element("city-stage").textContent = stage;
   element("city-milestone").textContent = {
     Homestead: "Two households unlock the village buildings.",
     Village: "Three households and a market unlock the Town Hall.",
     Township: "The Town Hall adds one work point at each season reset.",
+    City: "Masonry unlocked. The Town Hall adds two work points at each season reset.",
   }[stage];
   element("city-occupancy").textContent = `${state.households} / ${houses}`;
-  element("city-housing").textContent = vacancy === 1 ? "1 house available" : `${vacancy} houses available`;
+  element("city-housing").textContent = vacancy === 0 ? "All housing occupied"
+    : `Room for ${vacancy} more ${vacancy === 1 ? "household" : "households"}`;
   element("city-work").textContent = String(state.workPoints);
   element("city-next-work").textContent = state.outcome ? "Scenario complete" : finalSeason ? "Final season"
     : `${workBudget({ ...state, season: next })} projected for ${next}`;
+  element("city-goal").hidden = state.mode !== "scenario";
+  element("city-construction-announcement").textContent = "";
+  const townHall = buildings.find(([, building]) => building.type === "townHall");
+  drawCityGrowth(townHall ? Number(townHall[0]) : undefined);
 
   const stock = RESOURCE_KEYS.map(resource => {
     const item = document.createElement("div");
     const label = document.createElement("dt");
     const image = thumbnail(view?.thumbnails.icons.get(resource), "ledger-icon");
     if (image) label.append(image);
-    label.append(capitalize(resource));
+    label.append(resourceNames[resource]);
     const quantity = document.createElement("dd");
     quantity.className = "city-value";
     quantity.textContent = String(state[resource]);
@@ -442,7 +544,7 @@ function drawCity(change?: StaffingChange): void {
   const inventory = buildings.map(([key, building]) => {
     const id = Number(key);
     const tile = state.valley.tiles[id];
-    const name = BUILDINGS[building.type].name;
+    const name = buildingName(building);
     const details = document.createElement("div");
     const title = document.createElement("strong");
     title.textContent = name;
@@ -476,6 +578,8 @@ function drawCity(change?: StaffingChange): void {
       comparison.className = "city-building-delta";
       details.append(comparison);
     }
+    const upgrade = upgradeDetails(id, "city");
+    if (upgrade) details.append(upgrade);
     const controls = document.createElement("div");
     controls.className = "city-building-controls";
     if (needsWorker && !state.outcome) {
@@ -518,7 +622,10 @@ function drawCity(change?: StaffingChange): void {
     controls.append(locate);
     const row = document.createElement("li");
     row.dataset.cityTile = String(id);
-    const image = thumbnail(view?.thumbnails.cards.get(building.type), "city-building-art");
+    row.tabIndex = -1;
+    const art = buildingLevel(building) === 2 && (building.type === "house" || building.type === "townHall")
+      ? `${building.type}-2` : building.type;
+    const image = thumbnail(view?.thumbnails.cards.get(art), "city-building-art");
     if (image) row.append(image);
     row.append(details, controls);
     return row;
@@ -565,7 +672,7 @@ function drawStockReport(stock: NonNullable<SeasonReport["stock"]>): HTMLElement
     const label = document.createElement("dt");
     const image = thumbnail(view?.thumbnails.icons.get(resource), "ledger-icon");
     if (image) label.append(image);
-    label.append(capitalize(resource));
+    label.append(resourceNames[resource]);
     const value = document.createElement("dd");
     value.textContent = signed(added);
     if (added > 0) value.classList.add("gain");
@@ -573,9 +680,10 @@ function drawStockReport(stock: NonNullable<SeasonReport["stock"]>): HTMLElement
     gains.append(tile);
 
     const row = body.insertRow();
+    row.dataset.reportResource = resource;
     const name = document.createElement("th");
     name.scope = "row";
-    name.textContent = capitalize(resource);
+    name.textContent = resourceNames[resource];
     row.append(name);
     const before = stock.opening[resource];
     const after = stock.closing[resource];
@@ -652,7 +760,7 @@ function drawOutcome(): void {
   target.hidden = !state.outcome;
   if (!state.outcome) return;
   const title = document.createElement("h3");
-  const settlement = settlementStage(state) === "Township" ? "township" : "village";
+  const settlement = settlementStage(state).toLowerCase();
   title.textContent = state.outcome === "success" ? `A self-sufficient ${settlement}` : "The village goal was missed";
   const winters = state.winterShortages === 1 ? "winter" : "winters";
   const shortages = state.winterShortages ? ` Shortages affected ${state.winterShortages} ${winters}.` : " Both winters were supplied.";
@@ -663,12 +771,12 @@ function drawTile(): void {
   const tile = state.valley.tiles[selected];
   const building = state.buildings[selected];
   const terrain = tile.road ? "Road" : capitalize(tile.terrain);
-  element("tile-title").textContent = building ? BUILDINGS[building.type].name : terrain;
+  element("tile-title").textContent = building ? buildingName(building) : terrain;
   const riverside = borders(state.valley.tiles, selected, "river");
   element("tile-details").textContent = [building && terrain, riverside && "Riverside"].filter(Boolean).join(" · ");
   const confirmation = element("tile-confirmation");
-  confirmation.hidden = selected !== justBuilt;
-  confirmation.textContent = building ? `${BUILDINGS[building.type].name} built.` : "";
+  confirmation.hidden = selected !== lastConstruction?.tile;
+  confirmation.textContent = confirmation.hidden ? "" : lastConstruction?.message ?? "";
   const effects = {
     meadow: riverside ? "An open site for construction. Fields beside a river produce more food and expose supplies to flood events." : "An open site for construction.",
     forest: "Gather wood here for construction and winter fuel.",
@@ -686,7 +794,10 @@ function drawTile(): void {
   current.hidden = !operating || operating === benefit;
   const actions = element("actions");
   actions.replaceChildren();
-  if (tile.terrain === "forest") {
+  const upgrade = upgradeDetails(selected, "tile");
+  if (upgrade) {
+    actions.append(upgrade);
+  } else if (tile.terrain === "forest") {
     actions.append(gameActionRow("Gather wood", { type: "gather", tile: selected }));
   } else if (buildable(tile) && !building && !state.outcome) {
     const button = document.createElement("button");
@@ -815,7 +926,7 @@ function drawPanels(): void {
 
 function showPanel(next: typeof panel, tile: number | null = null): void {
   if (next) placement = null;
-  if (next !== "tile") justBuilt = null;
+  if (next !== "tile") lastConstruction = null;
   panel = next;
   catalogueTile = tile;
   drawPanels();
@@ -823,7 +934,7 @@ function showPanel(next: typeof panel, tile: number | null = null): void {
 }
 
 function targetTile(id: number, place: boolean): void {
-  if (selected !== id) justBuilt = null;
+  if (selected !== id) lastConstruction = null;
   selected = id;
   if (!placement) {
     showPanel("tile");
@@ -862,7 +973,7 @@ function nextObjective(): string {
   if (state.season === "spring" && !buildings.some(building => building.type === "field")) {
     return "Sow a field this spring to bring in food before winter.";
   }
-  if (buildings.filter(building => building.type === "house").length < VILLAGE_GOAL.households) {
+  if (housingCapacity(state) < VILLAGE_GOAL.households) {
     return "Build a second house to make room for another household.";
   }
   if (state.season === "autumn" && state.wood < winterNeed) {
@@ -870,6 +981,11 @@ function nextObjective(): string {
   }
   if (state.households === 1) return "Keep at least 5 food after meals for a new household to arrive outside winter.";
   if (!buildings.some(building => building.type === "quarry")) return "Build a quarry beside a hill or mountain to start producing stone.";
+  const stage = settlementStage(state);
+  if (stage === "Township") return "Open City to see what your Town Hall needs to reach the next tier.";
+  if (stage === "City" && !buildings.some(building => building.type === "masonry")) {
+    return "Build and staff Masonry to turn stone and tools into dressed stone.";
+  }
   return "Use City to check reserves and see which buildings are ready to produce.";
 }
 
@@ -879,6 +995,7 @@ function update(staffingChange?: StaffingChange): void {
   element("work-points").textContent = String(state.workPoints);
   for (const resource of RESOURCE_KEYS) element(resource).textContent = String(state[resource]);
   element("households").textContent = String(state.households);
+  element("current-game-mode").textContent = modeNames[state.mode];
   drawPanels();
   drawReport();
   drawOutcome();
@@ -916,7 +1033,16 @@ element("city-show-buildings").addEventListener("click", () => {
   heading.scrollIntoView({ block: "start" });
   heading.focus({ preventScroll: true });
 });
-element("game-menu").addEventListener("click", () => menuDialog.showModal());
+element("city-show-town-hall").addEventListener("click", event => {
+  const button = event.currentTarget as HTMLButtonElement;
+  const townHall = cityDialog.querySelector<HTMLElement>(`[data-city-tile="${button.dataset.townHall}"]`);
+  townHall?.scrollIntoView({ block: "start" });
+  townHall?.focus({ preventScroll: true });
+});
+element("game-menu").addEventListener("click", () => {
+  gameMode.value = "open-ended";
+  menuDialog.showModal();
+});
 element("open-report").addEventListener("click", () => openReport());
 element("center").addEventListener("click", () => view?.center());
 element("zoom-in").addEventListener("click", () => view?.scaleZoom(0.8));
@@ -924,8 +1050,9 @@ element("zoom-out").addEventListener("click", () => view?.scaleZoom(1.25));
 
 for (const button of document.querySelectorAll<HTMLButtonElement>("[data-resource]")) {
   button.addEventListener("click", () => {
-    element("resource-title").textContent = button.querySelector("span")!.textContent;
-    element("resource-detail").textContent = resourceDetails[button.dataset.resource!];
+    const resource = button.dataset.resource!;
+    element("resource-title").textContent = resource === "blocks" ? resourceNames.blocks : button.querySelector("span")!.textContent;
+    element("resource-detail").textContent = resourceDetails[resource];
     resourceDialog.showModal();
   });
 }
@@ -974,7 +1101,7 @@ function loadState(next: typeof state): void {
   panel = null;
   catalogueTile = null;
   placement = null;
-  justBuilt = null;
+  lastConstruction = null;
   persist();
   update();
   if (cityDialog.open) {
@@ -987,9 +1114,10 @@ element("randomize").addEventListener("click", () => { seed.value = String(rando
 element<HTMLFormElement>("new-valley").addEventListener("submit", event => {
   event.preventDefault();
   const nextSeed = seed.valueAsNumber;
+  const mode = gameMode.value as GameMode;
   schedule("Start a new valley?", "This replaces the current settlement. Export your save first if you want to keep it.", "Start new valley", () => {
     status.textContent = "New valley started.";
-    loadState(createInitialGameState(nextSeed));
+    loadState(createInitialGameState(nextSeed, mode));
     menuDialog.close();
   });
 });

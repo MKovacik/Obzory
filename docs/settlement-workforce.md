@@ -18,8 +18,9 @@ A newly built productive site gets one available worker if the settlement has ro
 | Watermill | Adds 2 food to each adjacent staffed, sown field at harvest. The benefit applies once per field. When several staffed mills cover the same field, its bonus is credited to the mill on the lowest hex index. |
 | Workshop | Converts 1 wood and 1 stone into 1 tool outside winter if inputs are available. Stone from the current season's quarries is available immediately. Workshops use available inputs in hex index order. |
 | Market | Trades 1 tool for 4 food when projected food before meals is below 4 per household and a tool is available. It can use a tool made in the current season and can trade in winter. |
+| Masonry | Converts 2 stone and 1 tool into 2 dressed stone outside winter, after the market has a chance to trade. Sites use the remaining supplies in hex index order. |
 
-Housing, storage protection, well protection, and the Town Hall's work-point bonus are passive benefits. These buildings have no staffing slot. Existing construction unlocks and placement rules still apply.
+Housing, storage protection, well protection, and the Town Hall's work-point bonus are passive benefits. These buildings have no staffing slot. Upgrading a house adds capacity for one household on the same hex. [Building upgrade rules](settlement-growth.md)
 
 ## Reading the forecast
 
@@ -31,4 +32,4 @@ The map uses a limited number of workers to show activity at staffed sites. A fa
 
 ## Saved games
 
-Version 3 saves include assignments and keep the existing stock and report fields. Versions 1 and 2 import with the same stocks, season, work points, and recorded reports. The initial staffing plan assigns fields first, then one quarry, workshop, market, watermill, and logging site in that order where available. Any remaining workers fill the remaining sites in the same order. Sites of the same type use ascending hex index. Once imported, assignments can be adjusted in **City** like any other save.
+Versions 3 and 4 include assignments. Versions 1 and 2 import with the same stocks, season, work points, and recorded reports. In those two formats, the initial staffing plan assigns fields first, then one quarry, workshop, market, watermill, and logging site in that order where available. Any remaining workers fill the remaining sites in the same order. Sites of the same type use ascending hex index. Once imported, assignments can be adjusted in **City** like any other save.

@@ -101,6 +101,28 @@
             <h2 id="city-title" tabindex="-1">City overview</h2>
             <form method="dialog"><button type="submit" aria-label="Close city overview">×</button></form>
           </div>
+          <section id="city-workforce" class="city-workforce" aria-labelledby="city-workforce-title">
+            <div class="city-workforce-heading">
+              <h3 id="city-workforce-title">Workers</h3>
+              <strong id="city-workers-available" class="city-value"></strong>
+            </div>
+            <div class="city-workforce-actions">
+              <p id="city-workers-assigned"></p>
+              <button type="button" id="city-show-buildings">Go to buildings</button>
+            </div>
+            <p id="city-staffing-announcement" class="visually-hidden" role="status"></p>
+          </section>
+          <section id="city-forecast" class="city-forecast" aria-labelledby="city-forecast-title">
+            <h3 id="city-forecast-title">Season forecast</h3>
+            <p id="city-forecast-period"></p>
+            <div class="stock-ledger">
+              <table>
+                <caption class="visually-hidden">Projected production and reserves before incoming events</caption>
+                <thead><tr><th scope="col">Resource</th><th scope="col">Made</th><th scope="col">Used</th><th scope="col">Left</th></tr></thead>
+                <tbody id="city-forecast-values"></tbody>
+              </table>
+            </div>
+          </section>
           <dl class="city-facts">
             <div><dt>Settlement stage</dt><dd class="city-value" id="city-stage"></dd><dd id="city-milestone"></dd></div>
             <div><dt>Occupied houses</dt><dd class="city-value" id="city-occupancy"></dd><dd id="city-housing"></dd></div>
@@ -112,7 +134,7 @@
             <dl class="city-stock" id="city-stock"></dl>
           </section>
           <section aria-labelledby="city-building-title">
-            <h3 id="city-building-title">Buildings</h3>
+            <h3 id="city-building-title" tabindex="-1">Buildings</h3>
             <ul class="city-buildings" id="city-buildings"></ul>
           </section>
           <form method="dialog" class="dialog-actions">

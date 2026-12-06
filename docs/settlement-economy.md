@@ -16,6 +16,8 @@ One house provides room for one household. Outside winter, up to one household m
 
 All buildings occupy an empty meadow hex. The road and other buildings occupy their hexes. Adjacency means sharing a hex edge. Building cards show the cost, benefit, and the condition that prevents construction. When the player selects a site first, the card evaluates that site and places the building there. The general catalogue lets the player choose a building and then a highlighted site.
 
+Fields, logging sites, quarries, watermills, workshops, and markets require one worker for the work listed below. Manage staffing and check the seasonal forecast in City. [Workforce rules](settlement-workforce.md)
+
 | Building | Work | Wood | Stone | Tools | Availability and operation |
 | --- | ---: | ---: | ---: | ---: | --- |
 | House | 2 | 3 | 0 | 0 | Makes room for one household. |

@@ -20,17 +20,18 @@ export const MAX_WORK_POINTS = 9;
 
 export const BUILDINGS = {
   house: { ...NO_MATERIALS, name: "House", work: 2, wood: 3, description: "Makes room for 1 more household." },
-  field: { ...NO_MATERIALS, name: "Field", work: 2, description: `Spring sowing yields ${FIELD_YIELD.meadow} food in autumn, ${FIELD_YIELD.riverside} by a river.` },
-  logging: { ...NO_MATERIALS, name: "Logging site", work: 2, wood: 2, description: `Gather ${TIMBER_YIELD.nearLogging} wood from nearby forests per trip. Build beside a forest.` },
+  field: { ...NO_MATERIALS, name: "Field", work: 2, description: `A staffed field sown in spring yields ${FIELD_YIELD.meadow} food in autumn, or ${FIELD_YIELD.riverside} by a river.` },
+  logging: { ...NO_MATERIALS, name: "Logging site", work: 2, wood: 2, description: `Staff to gather ${TIMBER_YIELD.nearLogging} wood per trip from nearby forests. Build beside a forest.` },
   granary: { ...NO_MATERIALS, name: "Granary", work: 3, wood: 4, description: `Prevents harvest spoilage, saving up to ${MAX_HARVEST_STORAGE_LOSS} food each autumn.` },
   well: { ...NO_MATERIALS, name: "Well", work: 2, wood: 2, description: `Saves ${DROUGHT_FOOD_LOSS.withoutWell - DROUGHT_FOOD_LOSS.withWell} food if summer drought hits.` },
-  quarry: { ...NO_MATERIALS, name: "Quarry", work: 2, wood: 2, description: `Extracts ${QUARRY_STONE} stone each season outside winter. Build beside a hill or mountain.` },
-  watermill: { ...NO_MATERIALS, name: "Watermill", work: 3, wood: 3, stone: 2, description: `Adds ${MILL_FOOD} food to each adjacent field at harvest. Build beside the river and a field.` },
-  workshop: { ...NO_MATERIALS, name: "Workshop", work: 3, wood: 3, stone: 2, description: "Turns 1 wood and 1 stone into 1 tool each season outside winter." },
-  market: { ...NO_MATERIALS, name: "Market", work: 3, wood: 4, tools: 1, description: "Trades 1 tool for 4 food when stores fall below 4 food per household before meals." },
+  quarry: { ...NO_MATERIALS, name: "Quarry", work: 2, wood: 2, description: `A staffed quarry extracts ${QUARRY_STONE} stone each season outside winter. Build beside a hill or mountain.` },
+  watermill: { ...NO_MATERIALS, name: "Watermill", work: 3, wood: 3, stone: 2, description: `A staffed mill adds ${MILL_FOOD} food at harvest per adjacent staffed field. Build beside the river and a field.` },
+  workshop: { ...NO_MATERIALS, name: "Workshop", work: 3, wood: 3, stone: 2, description: "A staffed workshop turns 1 wood and 1 stone into 1 tool each season outside winter." },
+  market: { ...NO_MATERIALS, name: "Market", work: 3, wood: 4, tools: 1, description: "A staffed market trades 1 tool for 4 food when stores fall below 4 food per household before meals." },
   townHall: { ...NO_MATERIALS, name: "Town Hall", work: 4, wood: 4, stone: 3, description: "Establishes a township and grants 1 extra work point each season from next season onward." },
 } as const;
 export type BuildingType = keyof typeof BUILDINGS;
+export const WORKER_BUILDINGS: ReadonlySet<BuildingType> = new Set(["field", "logging", "quarry", "watermill", "workshop", "market"]);
 export const BUILDING_UNLOCKS: Partial<Record<BuildingType, { households: number; requires?: BuildingType; unique?: boolean }>> = {
   quarry: { households: 2 },
   watermill: { households: 2, requires: "quarry" },
@@ -76,6 +77,7 @@ export interface GameState extends Stock {
   seed: number;
   valley: Valley;
   buildings: Record<number, Building>;
+  assignments: Record<number, true>;
   year: number;
   season: Season;
   workPoints: number;
@@ -91,6 +93,7 @@ export function createInitialGameState(seed = 1): GameState {
   const valley = generateValley(seed);
   return {
     seed, valley, buildings: { [valley.start]: { type: "house", sown: false } },
+    assignments: {},
     year: 1, season: "spring", workPoints: 6, food: 11, wood: 13, stone: 0, tools: 0, households: 1,
     winterShortages: 0, rng: (seed ^ 0x9e3779b9) >>> 0, events: [], report: null, outcome: null,
   };
@@ -99,6 +102,7 @@ export function createInitialGameState(seed = 1): GameState {
 export type Action =
   | { type: "build"; tile: number; building: BuildingType }
   | { type: "gather"; tile: number }
+  | { type: "staff"; tile: number; assigned: boolean }
   | { type: "respond"; id: string }
   | { type: "end" };
 
@@ -125,13 +129,32 @@ export function workBudget(state: GameState): number {
   return seasonalBase + Math.min(2, state.households - 1) + Number(hasBuilding(state, "townHall"));
 }
 
-function fieldHasWatermill(state: GameState, tile: number): boolean {
-  return neighbors(state.valley.tiles, tile).some(id => state.buildings[id]?.type === "watermill");
+export function workerCapacity(state: Pick<GameState, "households">): number {
+  return state.households * 2;
 }
 
-function fieldYield(state: GameState, tile: number): number {
-  const base = borders(state.valley.tiles, tile, "river") ? FIELD_YIELD.riverside : FIELD_YIELD.meadow;
-  return base + (fieldHasWatermill(state, tile) ? MILL_FOOD : 0);
+export function workersAssigned(state: Pick<GameState, "assignments">): number {
+  return Object.keys(state.assignments).length;
+}
+
+export function isStaffed(state: Pick<GameState, "assignments">, tile: number): boolean {
+  return state.assignments[tile] === true;
+}
+
+function hasFreeWorker(state: GameState): boolean {
+  return workersAssigned(state) < workerCapacity(state);
+}
+
+function fieldBaseYield(state: GameState, tile: number): number {
+  return borders(state.valley.tiles, tile, "river") ? FIELD_YIELD.riverside : FIELD_YIELD.meadow;
+}
+
+function supplyingMill(state: GameState, field: number): number | undefined {
+  let mill: number | undefined;
+  for (const id of neighbors(state.valley.tiles, field)) {
+    if (state.buildings[id]?.type === "watermill" && isStaffed(state, id) && (mill === undefined || id < mill)) mill = id;
+  }
+  return mill;
 }
 
 function adjacentFields(state: GameState, tile: number): number[] {
@@ -143,15 +166,21 @@ function watermillBenefit(state: GameState, tile: number, existing: boolean): st
   if (!fields.length) return BUILDINGS.watermill.description;
   if (existing) {
     const coverage = fields.length === 1 ? "1 adjacent field" : `${fields.length} adjacent fields`;
-    return `Serves ${coverage}. Each field can gain ${MILL_FOOD} food once per harvest.`;
+    return `Can serve ${coverage}. A staffed mill adds ${MILL_FOOD} food once per staffed field at harvest.`;
   }
-  const additional = fields.filter(id => !fieldHasWatermill(state, id));
-  if (!additional.length) return "All adjacent fields already receive the mill bonus.";
+  const additional = fields.filter(id => supplyingMill(state, id) === undefined);
+  if (!additional.length) return fields.every(id => isStaffed(state, id))
+    ? "All adjacent fields already receive the mill bonus."
+    : "These fields already have access to a staffed mill.";
   const autumn = additional.filter(id => state.buildings[id].sown).length * MILL_FOOD;
   const fullYield = additional.length * MILL_FOOD;
-  if (autumn === 0) return `Adds ${fullYield} food to the autumn harvest after the next spring sowing.`;
-  const benefit = `Adds ${autumn} food to this autumn's harvest.`;
-  return autumn < fullYield ? `${benefit} After the next spring sowing, it adds ${fullYield} food at harvest.` : benefit;
+  const canProduce = hasFreeWorker(state) && additional.every(id => isStaffed(state, id));
+  const effect = canProduce ? "Adds" : "With workers at the mill and fields, can add";
+  if (autumn === 0) return `${effect} ${fullYield} food to the autumn harvest after the next spring sowing.`;
+  const benefit = `${effect} ${autumn} food to this autumn's harvest.`;
+  if (autumn === fullYield) return benefit;
+  const future = canProduce ? `it adds ${fullYield} food at harvest` : `the potential bonus is ${fullYield} food`;
+  return `${benefit} After the next spring sowing, ${future}.`;
 }
 
 export function buildingBenefit(state: GameState, building: BuildingType, tile?: number, existing?: Building): string {
@@ -163,16 +192,21 @@ export function buildingBenefit(state: GameState, building: BuildingType, tile?:
   if (building !== "field") return BUILDINGS[building].description;
   const sown = existing?.sown ?? (state.season === "spring");
   const timing = sown ? "this autumn" : "in autumn after the next spring sowing";
-  return `Yields ${fieldYield(state, tile)} food ${timing}.`;
+  const bonus = supplyingMill(state, tile) === undefined ? 0 : MILL_FOOD;
+  const fullYield = fieldBaseYield(state, tile) + bonus;
+  const effect = (existing ? isStaffed(state, tile) : hasFreeWorker(state)) ? "Yields" : "With a worker, could yield";
+  const millEffect = existing && bonus ? `, including ${bonus} from a staffed mill` : "";
+  return `${effect} ${fullYield} food ${timing}${millEffect}.`;
 }
 
 function timberGain(state: GameState, tile: number): number {
   const { q, r } = state.valley.tiles[tile];
   const improved = Object.entries(state.buildings).some(([id, building]) => {
+    if (building.type !== "logging" || !isStaffed(state, Number(id))) return false;
     const site = state.valley.tiles[Number(id)];
     const dq = q - site.q;
     const dr = r - site.r;
-    return building.type === "logging" && Math.max(Math.abs(dq), Math.abs(dr), Math.abs(dq + dr)) <= 2;
+    return Math.max(Math.abs(dq), Math.abs(dr), Math.abs(dq + dr)) <= 2;
   });
   return improved ? TIMBER_YIELD.nearLogging : TIMBER_YIELD.forest;
 }
@@ -231,6 +265,14 @@ export function previewAction(state: GameState, action: Action): ActionPreview {
       }
       preview = { ...NO_MATERIALS, work: 1, effect: `Gain ${timberGain(state, action.tile)} wood.` };
       break;
+    case "staff": {
+      const building = state.buildings[action.tile];
+      let reason;
+      if (!building || !WORKER_BUILDINGS.has(building.type)) reason = "This site has no worker slot.";
+      else if (isStaffed(state, action.tile) === action.assigned) reason = action.assigned ? "Already staffed." : "No worker assigned.";
+      else if (action.assigned && !hasFreeWorker(state)) reason = "All workers are assigned.";
+      return { ...NO_MATERIALS, work: 0, effect: action.assigned ? "Assign a worker." : "Release the worker.", reason };
+    }
     case "respond": {
       const response = EVENTS.find(event => event.id === action.id)?.response;
       if (!response || !state.events.some(event => event.pending && event.id === action.id)) {
@@ -258,7 +300,7 @@ function drawEvents(state: GameState): DrawnEvent[] {
     season: state.season,
     riversideField: buildings.some(([id, building]) => building.type === "field" && borders(state.valley.tiles, Number(id), "river")),
     hasWell: buildings.some(([, building]) => building.type === "well"),
-    hasLoggingSite: buildings.some(([, building]) => building.type === "logging"),
+    hasLoggingSite: buildings.some(([id, building]) => building.type === "logging" && isStaffed(state, Number(id))),
     food: state.food,
   };
   const draws = [];
@@ -290,62 +332,101 @@ function stockOf({ food, wood, stone, tools }: GameState): Stock {
   return { food, wood, stone, tools };
 }
 
-function planProduction(state: GameState) {
+export function forecastSeason(state: GameState) {
   const entries = Object.entries(state.buildings);
+  const opening = stockOf(state);
   const production = emptyStock();
   const consumption = emptyStock();
-  const workingWorkshops = new Set<number>();
-  if (state.season !== "winter") {
-    production.stone = entries.filter(([, building]) => building.type === "quarry").length * QUARRY_STONE;
-    for (const [id, building] of entries) {
-      if (building.type !== "workshop") continue;
-      if (state.wood - consumption.wood < WORKSHOP_RECIPE.wood
-        || state.stone + production.stone - consumption.stone < WORKSHOP_RECIPE.stone) break;
-      consumption.wood += WORKSHOP_RECIPE.wood;
-      consumption.stone += WORKSHOP_RECIPE.stone;
-      production.tools += WORKSHOP_RECIPE.tools;
-      workingWorkshops.add(Number(id));
+  const byBuilding: Record<number, { production: Partial<Stock>; consumption: Partial<Stock> }> = {};
+  const winter = state.season === "winter";
+
+  function record(tile: number, output: Partial<Stock>, input: Partial<Stock> = {}): void {
+    const movement = byBuilding[tile] ??= { production: {}, consumption: {} };
+    for (const resource of RESOURCE_KEYS) {
+      const made = output[resource];
+      const used = input[resource];
+      if (made) {
+        production[resource] += made;
+        movement.production[resource] = (movement.production[resource] ?? 0) + made;
+      }
+      if (used) {
+        consumption[resource] += used;
+        movement.consumption[resource] = (movement.consumption[resource] ?? 0) + used;
+      }
     }
   }
 
-  const harvestedFields = state.season === "autumn"
+  if (!winter) {
+    for (const [id, building] of entries) {
+      const tile = Number(id);
+      if (building.type === "quarry" && isStaffed(state, tile)) record(tile, { stone: QUARRY_STONE });
+    }
+    for (const [id, building] of entries) {
+      const tile = Number(id);
+      if (building.type !== "workshop" || !isStaffed(state, tile)) continue;
+      if (opening.wood - consumption.wood < WORKSHOP_RECIPE.wood
+        || opening.stone + production.stone - consumption.stone < WORKSHOP_RECIPE.stone) break;
+      record(tile, { tools: WORKSHOP_RECIPE.tools }, { wood: WORKSHOP_RECIPE.wood, stone: WORKSHOP_RECIPE.stone });
+    }
+  }
+
+  const sownFields = state.season === "autumn"
     ? entries.filter(([, building]) => building.type === "field" && building.sown).map(([id]) => Number(id)) : [];
-  const harvest = harvestedFields.reduce((total, id) => total + fieldYield(state, id), 0);
+  for (const tile of sownFields) {
+    if (!isStaffed(state, tile)) continue;
+    record(tile, { food: fieldBaseYield(state, tile) });
+    const mill = supplyingMill(state, tile);
+    if (mill !== undefined) record(mill, { food: MILL_FOOD });
+  }
+  const harvest = production.food;
   const storageLoss = harvest && !hasBuilding(state, "granary")
     ? Math.min(MAX_HARVEST_STORAGE_LOSS, Math.ceil(harvest / FOOD_PER_STORAGE_LOSS)) : 0;
-  production.food = harvest;
   consumption.food = storageLoss;
 
-  const marketNeedsFood = state.food + production.food - consumption.food < MARKET_TRADE.reservePerHousehold * state.households;
-  const marketTrades = marketNeedsFood && state.tools + production.tools >= MARKET_TRADE.tools && hasBuilding(state, "market");
-  if (marketTrades) {
-    consumption.tools += MARKET_TRADE.tools;
-    production.food += MARKET_TRADE.food;
+  const marketNeedsFood = opening.food + production.food - consumption.food < MARKET_TRADE.reservePerHousehold * state.households;
+  if (marketNeedsFood && opening.tools + production.tools >= MARKET_TRADE.tools) {
+    const market = entries.find(([id, building]) => building.type === "market" && isStaffed(state, Number(id)));
+    if (market) record(Number(market[0]), { food: MARKET_TRADE.food }, { tools: MARKET_TRADE.tools });
   }
-  return { production, consumption, workingWorkshops, harvestedFields, harvest, storageLoss, marketNeedsFood, marketTrades };
+
+  const foodNeeded = state.households * (winter ? 2 : 1);
+  const woodNeeded = winter ? state.households * 2 : 0;
+  const foodUsed = Math.min(opening.food + production.food - consumption.food, foodNeeded);
+  const woodUsed = Math.min(opening.wood - consumption.wood, woodNeeded);
+  consumption.food += foodUsed;
+  consumption.wood += woodUsed;
+  const closing = emptyStock();
+  for (const key of RESOURCE_KEYS) closing[key] = opening[key] + production[key] - consumption[key];
+  return { opening, production, consumption, closing, byBuilding, sownFields, harvest, storageLoss, marketNeedsFood,
+    foodUsed, foodNeeded, woodUsed, woodNeeded };
 }
 
-export function buildingStatus(state: GameState, tile: number): string {
+export function buildingStatus(state: GameState, tile: number, forecast?: ReturnType<typeof forecastSeason>): string {
   const building = state.buildings[tile];
+  if (building && WORKER_BUILDINGS.has(building.type) && !isStaffed(state, tile)) return "Waiting for a worker";
   switch (building?.type) {
     case "house": return "1 household capacity";
     case "field": return building.sown ? "Sown for autumn" : "Awaiting spring sowing";
-    case "logging": return "Improves manual gathering within 2 hexes";
+    case "logging": return "Adds 1 wood to manual gathering within 2 hexes";
     case "granary": return "Ready to protect the next harvest";
     case "well": return "Ready to protect against summer drought";
     case "quarry": return state.season === "winter" ? "Idle in winter" : `Produces ${QUARRY_STONE} stone at season end`;
     case "watermill": {
-      const sown = adjacentFields(state, tile).filter(id => state.buildings[id].sown).length;
-      if (!sown) return "Waiting for spring sowing";
-      return sown === 1 ? "1 sown field ready for the mill bonus" : `${sown} sown fields ready for the mill bonus`;
+      const sown = adjacentFields(state, tile).filter(id => state.buildings[id].sown);
+      if (!sown.length) return "Waiting for spring sowing";
+      const staffed = sown.filter(id => isStaffed(state, id));
+      if (!staffed.length) return "Waiting for a staffed field";
+      const served = staffed.filter(id => supplyingMill(state, id) === tile).length;
+      if (!served) return "Another staffed mill supplies these fields";
+      return served === 1 ? "1 sown field ready for the mill bonus" : `${served} sown fields ready for the mill bonus`;
     }
     case "workshop": {
       if (state.season === "winter") return "Idle in winter";
-      return planProduction(state).workingWorkshops.has(tile) ? "Ready to make 1 tool" : "Awaiting wood or stone";
+      return (forecast ?? forecastSeason(state)).byBuilding[tile]?.production.tools ? "Ready to make 1 tool" : "Awaiting wood or stone";
     }
     case "market": {
-      const { marketNeedsFood, marketTrades } = planProduction(state);
-      if (marketTrades) return "Ready to trade 1 tool for 4 food";
+      const { marketNeedsFood, byBuilding } = forecast ?? forecastSeason(state);
+      if (byBuilding[tile]?.production.food) return "Ready to trade 1 tool for 4 food";
       return marketNeedsFood ? "Awaiting a tool for trade" : "Food reserve is sufficient";
     }
     case "townHall": return "Adds 1 work point at the next season change";
@@ -354,28 +435,19 @@ export function buildingStatus(state: GameState, tile: number): string {
 }
 
 function advanceSeason(state: GameState): GameState {
-  const opening = stockOf(state);
-  const { production, consumption, harvestedFields, harvest, storageLoss } = planProduction(state);
+  const { opening, production, consumption, closing, sownFields, harvest, storageLoss, foodUsed, foodNeeded, woodUsed, woodNeeded } = forecastSeason(state);
   const buildings = { ...state.buildings };
-  for (const id of harvestedFields) buildings[id] = { ...buildings[id], sown: false };
+  for (const id of sownFields) buildings[id] = { ...buildings[id], sown: false };
   const housingCapacity = Object.values(buildings).filter(building => building.type === "house").length;
   const winter = state.season === "winter";
-  const foodNeeded = state.households * (winter ? 2 : 1);
-  const woodNeeded = winter ? state.households * 2 : 0;
-  const foodUsed = Math.min(opening.food + production.food - consumption.food, foodNeeded);
-  const woodUsed = Math.min(opening.wood - consumption.wood, woodNeeded);
-  consumption.food += foodUsed;
-  consumption.wood += woodUsed;
-  const stock = emptyStock();
-  for (const key of RESOURCE_KEYS) stock[key] = opening[key] + production[key] - consumption[key];
-  const arrivals = !winter && housingCapacity > state.households && stock.food >= 5 ? 1 : 0;
+  const arrivals = !winter && housingCapacity > state.households && closing.food >= 5 ? 1 : 0;
   const households = state.households + arrivals;
   const winterShortages = state.winterShortages + Number(winter && (foodUsed < foodNeeded || woodUsed < woodNeeded));
-  const next: GameState = { ...state, ...stock, buildings, households, winterShortages, events: [] };
+  const next: GameState = { ...state, ...closing, buildings, households, winterShortages, events: [] };
 
   if (winter && state.year === 2) {
     const meetsGoal = !winterShortages && households >= VILLAGE_GOAL.households
-      && stock.food >= VILLAGE_GOAL.food && stock.wood >= VILLAGE_GOAL.wood;
+      && closing.food >= VILLAGE_GOAL.food && closing.wood >= VILLAGE_GOAL.wood;
     next.workPoints = 0;
     next.outcome = meetsGoal ? "success" : "shortage";
   } else {
@@ -406,11 +478,20 @@ export function performAction(state: GameState, action: Action): GameState {
   const { reason, work, wood, stone, tools } = previewAction(state, action);
   if (reason) return state;
   if (action.type === "end") return advanceSeason(state);
+  if (action.type === "staff") {
+    const assignments = { ...state.assignments };
+    if (action.assigned) assignments[action.tile] = true;
+    else delete assignments[action.tile];
+    return { ...state, assignments };
+  }
 
   const next = { ...state, workPoints: state.workPoints - work, wood: state.wood - wood, stone: state.stone - stone, tools: state.tools - tools };
   if (action.type === "build") {
     const sown = action.building === "field" && state.season === "spring";
     next.buildings = { ...state.buildings, [action.tile]: { type: action.building, sown } };
+    if (WORKER_BUILDINGS.has(action.building) && hasFreeWorker(state)) {
+      next.assignments = { ...state.assignments, [action.tile]: true };
+    }
   } else if (action.type === "gather") {
     next.wood += timberGain(state, action.tile);
   } else {

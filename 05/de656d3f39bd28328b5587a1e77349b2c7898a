@@ -1,0 +1,32 @@
+docs/timber-production.md
+  s_8fce1bb0025429::t_9548526d1deefc 23-24
+src/placement.ts
+  s_8fce1bb0025429::t_b9498789538ec5 2-3,24,27,32
+  s_8fce1bb0025429::t_a44c14f70af1d5 17,20,25-26,28-29
+src/forestry.ts
+  s_8fce1bb0025429::t_eb1597f26ce8dc 2,55-58,82,88,113-132,195,246
+  s_8fce1bb0025429::t_538a8f547316b0 83-84,99,102,109-112,139,160,184
+src/game.ts
+  s_8fce1bb0025429::t_4753cb2d6f3ae7 3-4,353,365-366,375-379
+  s_8fce1bb0025429::t_34db791d4f94bd 352,364,367-374,380-382,384
+test/forestry.test.mjs
+  s_8fce1bb0025429::t_274f5180c9e8d2 7,28-47,49-59,64
+  s_8fce1bb0025429::t_45199fde75402f 48,60-63
+  s_8fce1bb0025429::t_7b05040e85f184 65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "05de656d3f39bd28328b5587a1e77349b2c7898a",
+  "prompts": {},
+  "sessions": {
+    "s_8fce1bb0025429": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2464f-339d-7d51-b0b1-254417277f4e",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Michal Kovacik <michal.kovacik@telekom.com>"
+    }
+  }
+}

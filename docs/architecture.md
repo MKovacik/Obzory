@@ -12,6 +12,8 @@ This document describes the architecture of the first Historical prototype. [Pro
 
 The free KayKit Medieval Hexagon Pack by Kay Lousberg supplies the terrain, buildings, and props. The selected glTF files embed their mesh buffers and share one original texture atlas. The granary uses the existing yellow-roofed house model. The CC0 license is included with the assets. [KayKit source revision](https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/tree/84fa4e91af6a88989be7c99e0891cede11f2ca38) · [License](../src/assets/kaykit/LICENSE.txt)
 
+Residents and workers use an unarmed character from KayKit Adventurers with its original walk animations. Routes follow the settlement and season. They stay near homes and sown fields or follow open land between reachable work sites. The map limits animation work to visible activity, pauses in hidden tabs, and holds a static pose when the system requests reduced motion. Routes and animation timing are derived at runtime and are independent of turn rules and save data. [Character source revision](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/tree/672074b73ba276876a19e8816ecdc5241817ab47) · [Asset notice](../src/assets/activity/LICENSE.txt)
+
 ## Offline launch and saves
 
 The build produces a standalone `dist/obzory.html` with scripts, styles, models, and textures inlined. The standalone page enforces a content security policy that permits asset loads from data and blob URLs only. Gameplay and saving run on the device. [Offline delivery and saves](https://github.com/MKovacik/Obzory/issues/9)

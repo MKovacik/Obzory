@@ -1,0 +1,87 @@
+README.md
+  s_8fce1bb0025429::t_177ff27e725a81 11
+src/map-nature.ts
+  s_8fce1bb0025429::t_73da80eeb4daa1 53,104
+  s_8fce1bb0025429::t_23daeaa1b7b61a 2-52,68-103,105-106,108-131,136-140
+  s_8fce1bb0025429::t_177ff27e725a81 1,54-67,132-135
+  s_8fce1bb0025429::t_1ab27f66a340a9 107
+test/activity-routes.test.mjs
+  s_8fce1bb0025429::t_bc28e67ee17d36 40-47,49-51,53-59,80-84,106,110-111,118-127,130,132-145
+  s_8fce1bb0025429::t_f063e138409e2b 48,52,128-129,131
+  s_8fce1bb0025429::t_712a91fa9a8577 146-147
+docs/README.md
+  s_8fce1bb0025429::t_e86541b525e692 4
+  s_8fce1bb0025429::t_6c84bccf12700c 5
+src/map.ts
+  s_8fce1bb0025429::t_c16879797b336b 134-140
+  s_8fce1bb0025429::t_5bc4b2244ded88 2-3,17,42-60,75,77,84,125-133,143
+docs/game-design.md
+  s_8fce1bb0025429::t_e86541b525e692 19-20
+  s_8fce1bb0025429::t_59c0e51c74eb22 27
+  s_8fce1bb0025429::t_1ab27f66a340a9 28-29
+src/main.ts
+  s_8fce1bb0025429::t_3b3b873e8418de 4,773,776,785,804-810,837-847,887
+  s_8fce1bb0025429::t_638094000e3e69 3,777-778,791,811
+test/game.test.mjs
+  s_8fce1bb0025429::t_d665caa0e1dbe5 109
+  s_8fce1bb0025429::t_c10f57830f2693 3,5,85-108,110-138,140-149
+  s_8fce1bb0025429::t_cd45f11c5fe684 38-42,51,139
+  s_8fce1bb0025429::t_94fa43e3115604 150
+docs/living-settlements.md
+  s_8fce1bb0025429::t_6c84bccf12700c 30
+  s_8fce1bb0025429::t_e86541b525e692 1-25,27-29,31-40
+  s_8fce1bb0025429::t_b1f96d0108eb58 26
+src/assets/nature/LICENSE.txt
+  s_8fce1bb0025429::t_e04dcfcd33ac76 1-13
+src/activity-routes.ts
+  s_8fce1bb0025429::t_f063e138409e2b 24-28,63
+  s_8fce1bb0025429::t_1554634f764173 2,5,18,42-43,57,59-62,64-66,78,107-115
+  s_8fce1bb0025429::t_bc28e67ee17d36 58
+src/game.ts
+  s_8fce1bb0025429::t_4327deaaf297f7 2,311,316,327-330,339,542
+  s_8fce1bb0025429::t_bc8af0a2e4ced2 24,312-315,331,333-337,340-343
+  s_8fce1bb0025429::t_8879272917c70a 332
+src/map-activity.ts
+  s_8fce1bb0025429::t_5e4d70e9fd379a 15,20,58-59,66
+src/assets/kaykit/building_bridge_A.gltf
+  s_8fce1bb0025429::t_abb1256e9c5724 1
+scripts/package-offline.mjs
+  s_8fce1bb0025429::t_1ab27f66a340a9 13
+docs/settlement-economy.md
+  s_8fce1bb0025429::t_59c0e51c74eb22 18,25
+test/growth.test.mjs
+  s_8fce1bb0025429::t_00167236134018 7,13-14,42,113-115,121,138,142,154,156,158,161,166,168-169
+docs/settlement-playtest.md
+  s_8fce1bb0025429::t_177ff27e725a81 17
+src/placement.ts
+  s_8fce1bb0025429::t_e8d2e61b53ad99 7
+  s_8fce1bb0025429::t_14dc16f0ffac8a 1-4,27-30
+src/preview.ts
+  s_8fce1bb0025429::t_7477a11b75d578 2-4,21,55,74-115,117-122,157-160,168,194,321-322,325
+  s_8fce1bb0025429::t_177ff27e725a81 232
+  s_8fce1bb0025429::t_3df9da7e8159e5 13,134-137,170,173,229,233,243-245,341
+docs/food-production.md
+  s_8fce1bb0025429::t_0a62377293134f 26
+  s_8fce1bb0025429::t_6c84bccf12700c 1-25,27-40
+src/save.ts
+  s_8fce1bb0025429::t_357e1c9350d171 3,142-144
+  s_8fce1bb0025429::t_50b515581a7669 20,87,125,131
+docs/architecture.md
+  s_8fce1bb0025429::t_1ab27f66a340a9 17-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d17aebd56e52c466cd07cc36a0b09c34d98d694a",
+  "prompts": {},
+  "sessions": {
+    "s_8fce1bb0025429": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2464f-339d-7d51-b0b1-254417277f4e",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Michal Kovacik <michal.kovacik@telekom.com>"
+    }
+  }
+}

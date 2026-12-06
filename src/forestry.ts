@@ -1,5 +1,5 @@
 import type { GameState } from "./game.ts";
-import { bridgeBanks, neighbors } from "./map.ts";
+import { bridgeBanks, neighbors, type Tile } from "./map.ts";
 
 export const MAX_FOREST_TIMBER = 8;
 export const HOME_TIMBER_CAPACITY = 8;
@@ -52,6 +52,10 @@ function yards(state: GameState): number[] {
   return [state.valley.start, ...Object.keys(state.buildings).map(Number).filter(tile => state.buildings[tile].type === "timberYard")];
 }
 
+function adjacentStands(tiles: readonly Tile[], tile: number): number[] {
+  return neighbors(tiles, tile).filter(id => tiles[id].terrain === "forest");
+}
+
 export function timberCapacity(state: GameState): number {
   return yards(state).reduce((total, yard) => total + timberYardCapacity(state, yard), 0);
 }
@@ -75,13 +79,13 @@ function timberRoutes(state: GameState) {
     if (banks?.every(open)) crossings.set(tile, banks);
   }
   const searches = new Map<number, Map<number, number | undefined>>();
-  function search(origin: number) {
-    const queue = [origin];
-    const previous = new Map<number, number | undefined>([[origin, undefined]]);
+  function search(origins: readonly number[], blocked?: number) {
+    const queue = [...origins];
+    const previous = new Map<number, number | undefined>(origins.map(origin => [origin, undefined]));
     for (let index = 0; index < queue.length; index++) {
       const current = queue[index];
       for (const next of crossings.get(current) ?? neighbors(tiles, current)) {
-        if (previous.has(next)) continue;
+        if (next === blocked || previous.has(next)) continue;
         const crossing = crossings.get(next)?.includes(current);
         const traversable = open(next) || crossing;
         const destination = tiles[next].terrain === "forest" || (state.buildings[next] && tiles[next].terrain === "meadow");
@@ -92,23 +96,47 @@ function timberRoutes(state: GameState) {
     }
     return previous;
   }
-  return (origin: number, destination: number): number[] | undefined => {
+  function path(origin: number, destination: number): number[] | undefined {
     let previous = searches.get(origin);
     if (!previous) {
-      previous = search(origin);
+      previous = search([origin]);
       searches.set(origin, previous);
     }
     if (!previous.has(destination)) return;
     const path: number[] = [];
     for (let tile: number | undefined = destination; tile !== undefined; tile = previous.get(tile)) path.push(tile);
     return path.reverse();
+  }
+  return { path, search };
+}
+
+export function timberYardAccess(state: GameState) {
+  const { search } = timberRoutes(state);
+  const origins = yards(state);
+  const reachable = search(origins);
+  return {
+    reaches(tile: number): boolean {
+      return reachable.has(tile);
+    },
+    reachesForestBeside(site: number): boolean {
+      const stands = adjacentStands(state.valley.tiles, site).filter(forest => reachable.has(forest));
+      if (!stands.length) return false;
+      for (const stand of stands) {
+        let tile: number | undefined = stand;
+        while (tile !== undefined && tile !== site) tile = reachable.get(tile);
+        if (tile === undefined) return true;
+      }
+      // The new site would occupy a tile on every known path. Check for a detour.
+      const detours = search(origins, site);
+      return stands.some(forest => detours.has(forest));
+    },
   };
 }
 
 function closestYard(
   yards: readonly number[],
   forestOrMill: number,
-  route: ReturnType<typeof timberRoutes>,
+  route: ReturnType<typeof timberRoutes>["path"],
   eligible: (yard: number) => boolean = () => true,
   priority: (yard: number) => number = () => 0,
 ) {
@@ -129,7 +157,7 @@ function cutStand(forestry: Forestry, tile: number, yard: number, count: number)
 export function manualTimber(state: GameState, forest: number) {
   const standing = forestTimber(state, forest);
   if (!standing) return { reason: "This stand is depleted. Let it recover or assign a logging worker to replant." };
-  const route = timberRoutes(state);
+  const { path: route } = timberRoutes(state);
   const storage = yards(state);
   const deliverable = (yard: number) => Math.min(GATHER_LOGS, standing, timberYardCapacity(state, yard) - timberAtYard(state, yard));
   const delivery = closestYard(storage, forest, route, yard => deliverable(yard) > 0, deliverable);
@@ -153,19 +181,18 @@ export function planTimber(state: GameState, winterFuel: number) {
 
   const forestry = { ...state.forestry, stands: { ...state.forestry.stands }, yards: { ...state.forestry.yards }, cuts: { ...state.forestry.cuts } };
   const { tiles } = state.valley;
-  const route = timberRoutes(state);
+  const { path: route } = timberRoutes(state);
   const storage = yards(state);
   const logging = Object.keys(state.buildings).map(Number).filter(tile => state.buildings[tile].type === "logging");
   const available = (yard: number) => forestry.yards[yard] ?? 0;
   const room = (yard: number) => timberYardCapacity(state, yard) - available(yard);
   const standing = (forest: number) => forestry.stands[forest] ?? MAX_FOREST_TIMBER;
-  const adjacentStands = (tile: number) => neighbors(tiles, tile).filter(id => tiles[id].terrain === "forest");
 
   for (const tile of logging) {
     if (loggingMode(state, tile) !== "harvest") continue;
     const job: TimberJob = jobs[tile] = { kind: "harvest", path: [], logs: 0, planks: 0 };
     if (!state.assignments[tile]) { job.reason = "Waiting for a worker"; continue; }
-    const stands = adjacentStands(tile).filter(forest => standing(forest) > 0);
+    const stands = adjacentStands(tiles, tile).filter(forest => standing(forest) > 0);
     if (!stands.length) { job.reason = "Nearby stands are depleted"; continue; }
     const deliveries = stands.flatMap(forest => {
       const deliverable = (yard: number) => Math.min(standing(forest), CUT_LOGS, room(yard));
@@ -216,7 +243,7 @@ export function planTimber(state: GameState, winterFuel: number) {
     const job: TimberJob = jobs[tile] = { kind: "replant", path: [], logs: 0, planks: 0 };
     if (!state.assignments[tile]) { job.reason = "Waiting for a worker"; continue; }
     if (state.season === "winter") { job.reason = "Replanting resumes in spring"; continue; }
-    const forest = adjacentStands(tile).filter(id => standing(id) < MAX_FOREST_TIMBER)
+    const forest = adjacentStands(tiles, tile).filter(id => standing(id) < MAX_FOREST_TIMBER)
       .sort((a, b) => standing(a) - standing(b) || a - b)[0];
     if (forest === undefined) { job.reason = "Nearby stands are fully grown"; continue; }
     const replanted = Math.min(REPLANT_GROWTH, MAX_FOREST_TIMBER - standing(forest));

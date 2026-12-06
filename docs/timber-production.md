@@ -20,6 +20,8 @@ In autumn, the heating target includes one possible newcomer when there is room 
 
 Select a forest to see its remaining timber. Sparse trees, stumps, and regrowth make the same state visible from the map. A logging site shows whether its worker is harvesting or replanting. The log piles at homes and yards represent actual stored inventory. Workers move between the source and destination of planned jobs, using accessible land and completed bridges.
 
+New logging sites must border a stand that can deliver to a timber yard. New sawmills need a walking route to a yard. The construction catalogue highlights connected sites before you spend planks. Later construction can still block a route and pause the affected job.
+
 City shows projected seasonal output and consumption, the fuel reserve, and why individual jobs are idle. A full or unreachable yard can stop a harvest. A mill can pause if taking logs would leave too little fuel. The forecast and season transition use the same job plan. A new event can change the final balance after those jobs have been resolved.
 
 ## Playtest checkpoints

@@ -1,6 +1,7 @@
 import { DROUGHT_FOOD_LOSS, EVENTS, type Effect, type EventContext } from "./events.ts";
 import {
-  gatherTimber, initialForestry, loggingMode, manualTimber, planTimber, timberAtYard, timberYardCapacity, usesForestry,
+  gatherTimber, initialForestry, loggingMode, manualTimber, planTimber,
+  timberAtYard, timberYardAccess, timberYardCapacity, usesForestry,
   type Forestry, type LoggingMode,
 } from "./forestry.ts";
 import { borders, bridgeBanks, buildable, generateValley, neighbors, randomStep, riverBank, type Valley } from "./map.ts";
@@ -348,6 +349,8 @@ export function buildingTerrainRestriction(state: Pick<GameState, "valley" | "bu
 }
 
 export const EAST_BANK_RESTRICTION = "Build a bridge to reach the east bank.";
+export const SAWMILL_YARD_RESTRICTION = "A sawmill needs a walking route to a timber yard.";
+export const LOGGING_YARD_RESTRICTION = "A logging site needs a nearby stand with a walking route to a timber yard.";
 
 export function requiresBridge(state: Pick<GameState, "valley" | "buildings">, tile: number): boolean {
   return riverBank(state.valley.tiles, tile) === "east" && !hasBuilding(state, "bridge");
@@ -358,13 +361,27 @@ export function isBridgeLanding(state: Pick<GameState, "valley" | "buildings">, 
   return [tile - 1, tile + 1].some(id => state.buildings[id]?.type === "bridge" && bridgeBanks(tiles, id)?.includes(tile));
 }
 
+export function buildingSiteChecker(state: GameState, building: BuildingType): (tile: number) => string | undefined {
+  const forestrySite = usesForestry(state) && (building === "logging" || building === "sawmill");
+  let yardAccess: ReturnType<typeof timberYardAccess> | undefined;
+  return tile => {
+    if (state.buildings[tile]) return building === "bridge" ? "Choose an empty river hex." : "Choose an empty meadow tile.";
+    if (building !== "bridge") {
+      if (isBridgeLanding(state, tile)) return "Keep this bridge landing clear.";
+      if (state.valley.tiles[tile]?.terrain === "meadow" && requiresBridge(state, tile)) return EAST_BANK_RESTRICTION;
+    }
+    const terrain = buildingTerrainRestriction(state, tile, building);
+    if (terrain) return terrain;
+    if (forestrySite) {
+      yardAccess ??= timberYardAccess(state);
+      if (building === "sawmill" && !yardAccess.reaches(tile)) return SAWMILL_YARD_RESTRICTION;
+      if (building === "logging" && !yardAccess.reachesForestBeside(tile)) return LOGGING_YARD_RESTRICTION;
+    }
+  };
+}
+
 export function buildingSiteRestriction(state: GameState, tile: number, building: BuildingType): string | undefined {
-  if (state.buildings[tile]) return building === "bridge" ? "Choose an empty river hex." : "Choose an empty meadow tile.";
-  if (building !== "bridge") {
-    if (isBridgeLanding(state, tile)) return "Keep this bridge landing clear.";
-    if (state.valley.tiles[tile]?.terrain === "meadow" && requiresBridge(state, tile)) return EAST_BANK_RESTRICTION;
-  }
-  return buildingTerrainRestriction(state, tile, building);
+  return buildingSiteChecker(state, building)(tile);
 }
 
 export function previewAction(state: GameState, action: Action): ActionPreview {

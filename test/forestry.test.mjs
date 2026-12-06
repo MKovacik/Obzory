@@ -4,6 +4,7 @@ import {
   MAX_FOREST_TIMBER, createInitialGameState, forecastSeason, forestTimber, loggingMode, performAction,
   previewAction, timberAtYard, timberCapacity, timberYardCapacity,
 } from "../src/game.ts";
+import { buildingLocations } from "../src/placement.ts";
 import { deserializeGame, serializeGame } from "../src/save.ts";
 
 const end = { type: "end" };
@@ -23,6 +24,44 @@ function act(state, action) {
 function build(state, building, tile) {
   return act(state, { type: "build", building, tile });
 }
+
+test("sawmill placement rejects an isolated meadow and accepts an empty reachable yard", () => {
+  const state = build(createInitialGameState(2, "open-ended"), "logging", 461);
+  const blocked = { type: "build", building: "sawmill", tile: 428 };
+  assert.match(previewAction(state, blocked).reason, /walking route to a timber yard/);
+  assert.equal(performAction(state, blocked), state);
+  const sites = buildingLocations(state, "sawmill").ids;
+  assert.equal(sites.includes(blocked.tile), false);
+  assert.equal(sites.includes(492), true);
+
+  const emptyYard = { ...state, logs: 0, forestry: { ...state.forestry, yards: {} } };
+  assert.deepEqual(buildingLocations(emptyYard, "sawmill", 492), { ids: [492] });
+  const built = build(state, "sawmill", 492);
+  assert.deepEqual(forecastSeason(built).timber.jobs[492].path, [492, 493, 492]);
+  assert.equal(forecastSeason(built).timber.jobs[492].planks, 3);
+
+  // Previously placed mills remain valid saves even when a route is missing.
+  const disconnected = { ...state, buildings: { ...state.buildings, [blocked.tile]: { type: "sawmill", sown: false } } };
+  assert.deepEqual(deserializeGame(serializeGame(disconnected)), disconnected);
+});
+
+test("logging placement skips disconnected sites and preserves the stand's path after construction", () => {
+  const seed = createInitialGameState(2, "open-ended");
+  const state = build(build(seed, "field", 461), "house", 428);
+  const blocked = { type: "build", building: "logging", tile: 397 };
+  assert.match(previewAction(state, blocked).reason, /walking route to a timber yard/);
+  assert.equal(performAction(state, blocked), state);
+  const sites = buildingLocations(state, "logging").ids;
+  assert.equal(sites.includes(blocked.tile), false);
+  assert.equal(sites.includes(427), true);
+  const summer = build(state, "logging", 427);
+  assert.equal(summer.report.stock.production.logs, 3);
+  assert.equal(summer.logs, 7);
+
+  const narrowTrail = createInitialGameState(19, "open-ended");
+  assert.equal(previewAction(narrowTrail, { type: "gather", tile: 448 }).reason, undefined);
+  assert.match(previewAction(narrowTrail, { type: "build", building: "logging", tile: 416 }).reason, /walking route to a timber yard/);
+});
 
 test("seed 42 logging reaches the home yard by the shortest productive route and material pays for a new house", () => {
   const initial = forestryGame();

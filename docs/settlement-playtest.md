@@ -14,7 +14,7 @@ The full Township scenario remains achievable within two winters. Existing const
 
 ## First City cycle
 
-An offline Chrome run from a fresh open-ended valley on seed `42` reached City in year two and made its first dressed stone in year three. This route keeps housing and civic buildings near the starting house. Hex labels use the coordinates below. All wood gathering uses the forest at `(6, 14)`. End the season after the listed actions if points remain.
+An offline Chrome run from a fresh open-ended valley on seed `42` reached City in year two and made its first dressed stone in year three. This route was recorded on map version 1 before bridges. The current [growth test](../test/growth.test.mjs) uses a west-bank route. Hex labels use the coordinates below. All wood gathering in the original run uses the forest at `(6, 14)`.
 
 | Season | Decisions and observed result |
 | --- | --- |

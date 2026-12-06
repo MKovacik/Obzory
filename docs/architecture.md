@@ -14,6 +14,8 @@ The free KayKit Medieval Hexagon Pack by Kay Lousberg supplies the terrain, buil
 
 Residents and workers use an unarmed character from KayKit Adventurers with its original walk animations. Routes follow the settlement and season. They stay near homes and sown fields or follow open land between reachable work sites. The map limits animation work to visible activity, pauses in hidden tabs, and holds a static pose when the system requests reduced motion. Routes and animation timing are derived at runtime and are independent of turn rules and save data. [Character source revision](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/tree/672074b73ba276876a19e8816ecdc5241817ab47) · [Asset notice](../src/assets/activity/LICENSE.txt)
 
+Deer and berry bushes use Quaternius models. The map places them in clearings next to forests using the valley seed. They stay clear of buildings and bridge landings. The models are bundled for offline use. [Deer](https://poly.pizza/m/T6Cs7tmMHJ) · [Bush with Berries](https://poly.pizza/m/TSbIxkDtxF) · [Asset notice](../src/assets/nature/LICENSE.txt)
+
 ## Offline launch and saves
 
 The build produces a standalone `dist/obzory.html` with scripts, styles, models, and textures inlined. The standalone page enforces a content security policy that permits asset loads from data and blob URLs only. Gameplay and saving run on the device. [Offline delivery and saves](https://github.com/MKovacik/Obzory/issues/9)

@@ -1,6 +1,10 @@
-import { buildingSiteRestriction, constructionRestriction, type BuildingType, type GameState } from "./game.ts";
+import {
+  EAST_BANK_RESTRICTION, buildingSiteRestriction, buildingTerrainRestriction, constructionRestriction,
+  requiresBridge, type BuildingType, type GameState,
+} from "./game.ts";
 
 const missingSite: Partial<Record<BuildingType, string>> = {
+  bridge: "No river hex has two clear meadow landings.",
   logging: "No empty meadow borders a forest.",
   quarry: "No empty meadow borders a hill or mountain.",
   watermill: "No empty meadow borders both the river and a field.",
@@ -20,6 +24,10 @@ export function buildingLocations(state: GameState, building: BuildingType, sele
   );
 
   if (!ids.length) {
+    if (building !== "bridge" && state.valley.tiles.some((_, tile) =>
+      !state.buildings[tile] && !buildingTerrainRestriction(state, tile, building) && requiresBridge(state, tile))) {
+      return { ids, reason: EAST_BANK_RESTRICTION };
+    }
     return { ids, reason: missingSite[building] ?? "No empty meadow is available." };
   }
   return { ids };

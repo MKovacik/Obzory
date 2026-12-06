@@ -21,7 +21,6 @@ function localSettlement() {
     tiles: state.valley.tiles.map(({ q, r }, id) => ({
       q, r,
       terrain: id === indexAt(6, 10) ? "river" : meadow.has(id) ? "meadow" : "forest",
-      road: id === indexAt(6, 11),
     })),
   };
   state.buildings = {
@@ -36,6 +35,26 @@ function localSettlement() {
   state.stone = 1;
   state.assignments = { [field]: true, [workshop]: true, [market]: true };
   return { state, home, well, field, workshop, market, crossing };
+}
+
+function bridgeSettlement() {
+  const state = createInitialGameState(42);
+  const home = indexAt(3, 10);
+  const west = indexAt(4, 10);
+  const bridge = indexAt(5, 10);
+  const east = indexAt(6, 10);
+  const well = indexAt(7, 10);
+  const land = new Set([home, west, east, well, indexAt(6, 9), indexAt(7, 9)]);
+  const river = new Set([bridge, indexAt(5, 11)]);
+  state.valley = {
+    start: home,
+    tiles: state.valley.tiles.map(({ q, r }, id) => ({ q, r,
+      terrain: river.has(id) ? "river" : land.has(id) ? "meadow" : "forest",
+    })),
+  };
+  state.valley.tiles[bridge].riverEdges = [4, 1];
+  state.buildings = { [home]: { type: "house", sown: false }, [well]: { type: "well", sown: false } };
+  return { state, home, west, bridge, east, well };
 }
 
 function assertWalkable(state, routes) {
@@ -58,6 +77,11 @@ function assertWalkable(state, routes) {
             bestDistance = distance;
           }
         }
+        if (state.buildings[closest]?.type === "bridge") {
+          assert.equal(state.valley.tiles[closest].terrain, "river");
+          assert.equal(z, centers[closest][1]);
+          continue;
+        }
         assert.equal(state.valley.tiles[closest].terrain, "meadow");
         assert.equal(state.buildings[closest], undefined);
       }
@@ -79,16 +103,46 @@ test("starting settlements have a nearby deterministic resident route", () => {
   }
 });
 
-test("residents use open land and roads to visit buildings without crossing the river", () => {
+test("residents use open land to visit buildings without crossing the river", () => {
   const { state, well } = localSettlement();
   const routes = activityRoutes(state);
   assert.deepEqual(routes.map(route => route.role), ["resident", "farmer", "hauler", "worker"]);
-  const road = worldPosition(state.valley.tiles[indexAt(6, 11)]);
-  assert.ok(routes[0].points.some(([x, z]) => x === road[0] && z === road[1]));
+  const approach = worldPosition(state.valley.tiles[indexAt(6, 11)]);
+  assert.ok(routes[0].points.some(([x, z]) => x === approach[0] && z === approach[1]));
   const [wellX, wellZ] = worldPosition(state.valley.tiles[well]);
   const [lastX, lastZ] = routes[0].points.at(-1);
   assert.ok(Math.hypot(lastX - wellX, lastZ - wellZ) < 1.3);
   assertWalkable(state, routes);
+});
+
+test("a built bridge raises the crossing route and joins only its two open bridgeheads", () => {
+  const { state, home, west, bridge, east, well } = bridgeSettlement();
+  const [unconnected] = activityRoutes(state);
+  const [x, z] = worldPosition(state.valley.tiles[bridge]);
+  assert.ok(unconnected.points.every(([pointX]) => pointX < x - 1));
+  assertWalkable(state, [unconnected]);
+
+  state.buildings[bridge] = { type: "bridge", sown: false };
+  const [connected] = activityRoutes(state);
+  const elevated = connected.points.filter(point => point[2] !== undefined);
+  assert.deepEqual(elevated[0], [x - 1.14, z, .022]);
+  assert.deepEqual(elevated.at(-1), [x + 1.14, z, .022]);
+  assert.ok(elevated.every(([, pointZ]) => pointZ === z));
+  assert.ok(elevated.some(([pointX, , height]) => pointX === x && height === .220));
+  assert.deepEqual(connected.points[1], worldPosition(state.valley.tiles[west]));
+  assert.deepEqual(connected.points.at(-2), worldPosition(state.valley.tiles[east]));
+  assertWalkable(state, [connected]);
+
+  state.buildings[east] = { type: "granary", sown: false };
+  assert.deepEqual(activityRoutes(state)[0], unconnected);
+  delete state.buildings[east];
+
+  state.valley.start = well;
+  state.buildings[well] = { type: "house", sown: false };
+  state.buildings[home] = { type: "well", sown: false };
+  const [returning] = activityRoutes(state);
+  assert.deepEqual(returning.points.filter(point => point[2] !== undefined), elevated.toReversed());
+  assertWalkable(state, [returning]);
 });
 
 test("enclosed houses retain a front-yard walk outside the house footprint", () => {
@@ -96,7 +150,6 @@ test("enclosed houses retain a front-yard walk outside the house footprint", () 
   const { start, tiles } = state.valley;
   for (const id of neighbors(tiles, start)) {
     tiles[id].terrain = "forest";
-    tiles[id].road = false;
   }
   const [resident] = activityRoutes(state);
   assert.equal(resident.role, "resident");

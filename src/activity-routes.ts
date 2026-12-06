@@ -1,8 +1,8 @@
 import { forecastSeason, isStaffed, type BuildingType, type GameState } from "./game.ts";
-import { neighbors, worldPosition, type Tile } from "./map.ts";
+import { bridgeBanks, neighbors, worldPosition, type Tile } from "./map.ts";
 
 export type ActivityRole = "resident" | "farmer" | "worker" | "hauler";
-type Point = [number, number];
+type Point = [x: number, z: number, y?: number];
 export interface ActivityRoute { role: ActivityRole; points: Point[] }
 
 interface Site {
@@ -15,11 +15,17 @@ interface Site {
 interface WalkableMap {
   tiles: readonly Tile[];
   isOpen: (id: number) => boolean;
+  crossings: ReadonlyMap<number, readonly [number, number]>;
 }
 
 const MAX_TRIP_STEPS = 6;
 const MAX_WORKERS = 4;
 const CIVIC_SITES: readonly BuildingType[] = ["well", "market", "townHall"];
+// Match the west-to-east surface of the fitted bridge model, with foot clearance.
+const BRIDGE_PROFILE = [
+  [-1.14, .022], [-1.05, .062], [-.90, .138], [-.72, .198], [-.55, .220], [0, .220],
+  [.55, .220], [.72, .198], [.90, .138], [1.05, .062], [1.14, .022],
+] as const;
 
 function shortestPath(map: WalkableMap, start: number[], goals: ReadonlyMap<number, number>): number[] | undefined {
   if (!goals.size) return;
@@ -33,8 +39,8 @@ function shortestPath(map: WalkableMap, start: number[], goals: ReadonlyMap<numb
       return path.reverse();
     }
     if (steps === MAX_TRIP_STEPS) continue;
-    for (const next of neighbors(map.tiles, id)) {
-      if (!map.isOpen(next) || previous.has(next)) continue;
+    for (const next of map.crossings.get(id) ?? neighbors(map.tiles, id)) {
+      if (previous.has(next) || !(map.isOpen(next) || map.crossings.get(next)?.includes(id))) continue;
       previous.set(next, id);
       queue.push({ id: next, steps: steps + 1 });
     }
@@ -48,6 +54,16 @@ function nearSite(tiles: readonly Tile[], openTile: number, site: number): Point
   return [x + (siteX - x) * .36, z + (siteZ - z) * .36];
 }
 
+function pathPoints(map: WalkableMap, path: number[]): Point[] {
+  return path.flatMap<Point>((id, index) => {
+    const [x, z] = worldPosition(map.tiles[id]);
+    const banks = map.crossings.get(id);
+    if (!banks) return [[x, z]];
+    const direction = path[index - 1] === banks[0] ? 1 : -1;
+    return BRIDGE_PROFILE.map(([offset, y]) => [x + offset * direction, z, y]);
+  });
+}
+
 function visit(map: WalkableMap, origin: Site, sites: Site[]): Point[] | undefined {
   const goals = new Map<number, number>();
   for (const site of sites) {
@@ -59,7 +75,7 @@ function visit(map: WalkableMap, origin: Site, sites: Site[]): Point[] | undefin
   if (!path) return;
   const first = path[0];
   const last = path[path.length - 1];
-  return [nearSite(map.tiles, first, origin.id), ...path.map(id => worldPosition(map.tiles[id])), nearSite(map.tiles, last, goals.get(last)!)];
+  return [nearSite(map.tiles, first, origin.id), ...pathPoints(map, path), nearSite(map.tiles, last, goals.get(last)!)];
 }
 
 function walkPast(map: WalkableMap, site: Site): Point[] {
@@ -88,7 +104,15 @@ function haulerDestination(season: GameState["season"], origin: Site): BuildingT
 
 export function activityRoutes(state: GameState): ActivityRoute[] {
   const tiles = state.valley.tiles;
-  const map: WalkableMap = { tiles, isOpen: id => tiles[id].terrain === "meadow" && !state.buildings[id] };
+  const isOpen = (id: number) => tiles[id].terrain === "meadow" && !state.buildings[id];
+  const crossings = new Map<number, readonly [number, number]>();
+  for (const [key, building] of Object.entries(state.buildings)) {
+    if (building.type !== "bridge") continue;
+    const id = Number(key);
+    const banks = bridgeBanks(tiles, id);
+    if (banks?.every(isOpen)) crossings.set(id, banks);
+  }
+  const map: WalkableMap = { tiles, isOpen, crossings };
   const sites: Site[] = Object.entries(state.buildings).flatMap(([key, building]) => {
     const id = Number(key);
     const approaches = neighbors(tiles, id).filter(map.isOpen);

@@ -1,5 +1,5 @@
 import { DROUGHT_FOOD_LOSS, EVENTS, type Effect, type EventContext } from "./events.ts";
-import { borders, buildable, generateValley, neighbors, randomStep, type Valley } from "./map.ts";
+import { borders, bridgeBanks, buildable, generateValley, neighbors, randomStep, riverBank, type Valley } from "./map.ts";
 
 export const SEASONS = ["spring", "summer", "autumn", "winter"] as const;
 export type Season = typeof SEASONS[number];
@@ -21,6 +21,7 @@ const NO_MATERIALS = { wood: 0, stone: 0, tools: 0 };
 export const MAX_WORK_POINTS = 10;
 
 export const BUILDINGS = {
+  bridge: { ...NO_MATERIALS, name: "Bridge", work: 3, wood: 4, description: "Crosses the river and opens the east bank for construction. Build on a river hex with an empty meadow on both sides." },
   house: { ...NO_MATERIALS, name: "House", work: 2, wood: 3, description: "Makes room for 1 more household." },
   field: { ...NO_MATERIALS, name: "Field", work: 2, description: `A staffed field sown in spring yields ${FIELD_YIELD.meadow} food in autumn, or ${FIELD_YIELD.riverside} by a river.` },
   logging: { ...NO_MATERIALS, name: "Logging site", work: 2, wood: 2, description: `Staff to gather ${TIMBER_YIELD.nearLogging} wood per trip from nearby forests. Build beside a forest.` },
@@ -307,6 +308,12 @@ export function constructionRestriction(state: GameState, building: BuildingType
 
 export function buildingTerrainRestriction(state: Pick<GameState, "valley" | "buildings">, tile: number, building: BuildingType): string | undefined {
   const tiles = state.valley.tiles;
+  if (building === "bridge") {
+    const banks = bridgeBanks(tiles, tile);
+    if (!banks) return "Choose a river hex with meadow banks to its west and east.";
+    if (banks.some(bank => state.buildings[bank])) return "Both bridge landings need to be clear.";
+    return;
+  }
   if (!tiles[tile] || !buildable(tiles[tile])) return "Choose an empty meadow tile.";
   if (building === "logging" && !borders(tiles, tile, "forest")) return "A logging site needs an adjacent forest.";
   if (building === "quarry" && !neighbors(tiles, tile).some(id => tiles[id].terrain === "hill" || tiles[id].terrain === "mountain")) {
@@ -317,8 +324,23 @@ export function buildingTerrainRestriction(state: Pick<GameState, "valley" | "bu
   }
 }
 
+export const EAST_BANK_RESTRICTION = "Build a bridge to reach the east bank.";
+
+export function requiresBridge(state: Pick<GameState, "valley" | "buildings">, tile: number): boolean {
+  return riverBank(state.valley.tiles, tile) === "east" && !hasBuilding(state, "bridge");
+}
+
+export function isBridgeLanding(state: Pick<GameState, "valley" | "buildings">, tile: number): boolean {
+  const { tiles } = state.valley;
+  return [tile - 1, tile + 1].some(id => state.buildings[id]?.type === "bridge" && bridgeBanks(tiles, id)?.includes(tile));
+}
+
 export function buildingSiteRestriction(state: GameState, tile: number, building: BuildingType): string | undefined {
-  if (state.buildings[tile]) return "Choose an empty meadow tile.";
+  if (state.buildings[tile]) return building === "bridge" ? "Choose an empty river hex." : "Choose an empty meadow tile.";
+  if (building !== "bridge") {
+    if (isBridgeLanding(state, tile)) return "Keep this bridge landing clear.";
+    if (state.valley.tiles[tile]?.terrain === "meadow" && requiresBridge(state, tile)) return EAST_BANK_RESTRICTION;
+  }
   return buildingTerrainRestriction(state, tile, building);
 }
 
@@ -517,6 +539,7 @@ export function buildingStatus(state: GameState, tile: number, forecast?: Return
   const building = state.buildings[tile];
   if (building && WORKER_BUILDINGS.has(building.type) && !isStaffed(state, tile)) return "Waiting for a worker";
   switch (building?.type) {
+    case "bridge": return "East bank open for construction";
     case "house": return `${houseCapacity(building)} household capacity`;
     case "field": return building.sown ? "Sown for autumn" : "Awaiting spring sowing";
     case "logging": return "Adds 1 wood to manual gathering within 2 hexes";

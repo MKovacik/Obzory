@@ -1,6 +1,6 @@
 import {
   BUILDINGS, BUILDING_UNLOCKS, MAX_HARVEST_STORAGE_LOSS, MAX_WORK_POINTS, RESOURCE_KEYS, SEASONS, WORKER_BUILDINGS,
-  buildingTerrainRestriction, completedWinters, housingCapacity, upgradeChecks, workBudget, workerCapacity, workersAssigned,
+  buildingTerrainRestriction, completedWinters, housingCapacity, requiresBridge, upgradeChecks, workBudget, workerCapacity, workersAssigned,
   type Building, type DrawnEvent, type GameState, type SeasonReport, type SeasonStock, type Stock,
 } from "./game.ts";
 import { EVENTS } from "./events.ts";
@@ -17,7 +17,7 @@ function inheritedAssignments(buildings: GameState["buildings"], capacity: numbe
 
 export function serializeGame(state: GameState): string {
   const { valley, ...progress } = state;
-  return JSON.stringify({ version: SAVE_VERSION, mapVersion: MAP_VERSION, progress });
+  return JSON.stringify({ version: SAVE_VERSION, mapVersion: valley.version, progress });
 }
 
 function object(value: unknown): value is Record<string, unknown> {
@@ -84,7 +84,7 @@ export function deserializeGame(text: string): GameState {
   }
 
   if (!object(saved) || (saved.version !== 1 && saved.version !== 2 && saved.version !== 3 && saved.version !== SAVE_VERSION)
-    || saved.mapVersion !== MAP_VERSION || !object(saved.progress)) return reject();
+    || (saved.mapVersion !== 1 && saved.mapVersion !== MAP_VERSION) || !object(saved.progress)) return reject();
   const legacy = saved.version === 1;
   const current = saved.version === SAVE_VERSION;
   const data = saved.progress;
@@ -122,12 +122,13 @@ export function deserializeGame(text: string): GameState {
     ledger = savedStock;
   }
 
-  const valley = generateValley(seed);
+  const valley = generateValley(seed, saved.mapVersion);
   const buildings: Record<number, Building> = {};
   for (const [key, value] of Object.entries(data.buildings)) {
     const id = Number(key);
     if (!integer(id, 0, valley.tiles.length - 1) || String(id) !== key
       || !object(value) || typeof value.type !== "string" || !Object.hasOwn(BUILDINGS, value.type)
+      || (value.type === "bridge" && !current)
       || typeof value.sown !== "boolean" || (value.type !== "field" && value.sown)) return reject();
     const building: Building = { type: value.type as Building["type"], sown: value.sown };
     if (current && value.level !== undefined) {
@@ -138,7 +139,9 @@ export function deserializeGame(text: string): GameState {
   }
   const counts = new Map<Building["type"], number>();
   for (const [id, building] of Object.entries(buildings)) {
-    if (buildingTerrainRestriction({ valley, buildings }, Number(id), building.type)) return reject();
+    const tile = Number(id);
+    if (buildingTerrainRestriction({ valley, buildings }, tile, building.type)
+      || (valley.version === MAP_VERSION && requiresBridge({ valley, buildings }, tile))) return reject();
     counts.set(building.type, (counts.get(building.type) ?? 0) + 1);
   }
   if (buildings[valley.start]?.type !== "house" || housingCapacity({ buildings }) < households) return reject();

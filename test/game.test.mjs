@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { RESOURCE_KEYS, buildingStatus, createInitialGameState, isStaffed, performAction, previewAction, settlementStage, workBudget } from "../src/game.ts";
+import { RESOURCE_KEYS, buildingStatus, createInitialGameState, isBridgeLanding, isStaffed, performAction, previewAction, requiresBridge, settlementStage, workBudget } from "../src/game.ts";
 import { EVENTS } from "../src/events.ts";
-import { borders, buildable, findStart, generateValley, neighbors } from "../src/map.ts";
+import { MAP_VERSION, borders, bridgeBanks, buildable, findStart, generateValley, neighbors, riverBank } from "../src/map.ts";
 import { deserializeGame, serializeGame } from "../src/save.ts";
 import { buildingLocations } from "../src/placement.ts";
 
@@ -35,8 +35,11 @@ test("seeded valleys reproduce a connected river and have playable starting land
     assert.ok(borders(tiles, start, "river"));
     assert.ok(borders(tiles, start, "forest"));
     assert.ok(neighbors(tiles, start).filter(id => buildable(tiles[id])).length >= 3);
-    const road = tiles.flatMap((tile, index) => tile.road ? [index] : []);
-    for (let index = 1; index < road.length; index++) assert.ok(neighbors(tiles, road[index]).includes(road[index - 1]));
+    assert.ok(tiles.every(tile => !Object.hasOwn(tile, "road")));
+    assert.ok(river.some(id => {
+      const banks = bridgeBanks(tiles, id);
+      return banks && !banks.includes(start) && Math.abs(tiles[id].r - tiles[start].r) <= 2;
+    }));
   }
 });
 
@@ -45,7 +48,7 @@ test("the starting-area fallback repairs a valley with no available land", () =>
   const river = [];
   for (const [id, tile] of tiles.entries()) {
     if (tile.terrain === "river") river.push(id);
-    else Object.assign(tile, { terrain: "mountain", road: false });
+    else tile.terrain = "mountain";
   }
   const start = findStart(tiles, river);
   assert.ok(buildable(tiles[start]));
@@ -77,6 +80,72 @@ test("construction highlights agree with placement rules and clear when a tile b
   const logging = buildingLocations(state, "logging");
   assert.ok(logging.ids.length > 0);
   assert.ok(logging.ids.every(id => borders(state.valley.tiles, id, "forest")));
+});
+
+test("a bridge opens east-bank construction and keeps both landings clear", () => {
+  const state = createInitialGameState(42, "open-ended");
+  const { tiles } = state.valley;
+  const eastMeadow = 16;
+  const crossing = 14;
+  const [westLanding, eastLanding] = bridgeBanks(tiles, crossing);
+  assert.equal(riverBank(tiles, state.valley.start), "west");
+  assert.equal(riverBank(tiles, eastMeadow), "east");
+  assert.equal(requiresBridge(state, eastMeadow), true);
+
+  const buildEast = { type: "build", building: "house", tile: eastMeadow };
+  assert.equal(previewAction(state, buildEast).reason, "Build a bridge to reach the east bank.");
+  assert.equal(performAction(state, buildEast), state);
+  assert.ok(!buildingLocations(state, "house").ids.includes(eastMeadow));
+  assert.ok(buildingLocations(state, "bridge").ids.includes(crossing));
+  assert.match(buildingLocations(state, "bridge", westLanding).reason, /Choose a river hex/);
+  const crowded = build(state, westLanding, "field");
+  assert.equal(buildingLocations(crowded, "bridge", crossing).reason, "Both bridge landings need to be clear.");
+
+  const bridged = build(state, crossing, "bridge");
+  assert.equal(bridged.wood, state.wood - 4);
+  assert.equal(bridged.workPoints, state.workPoints - 3);
+  assert.equal(isStaffed(bridged, crossing), false);
+  assert.ok(!buildingLocations(bridged, "bridge").ids.includes(crossing));
+  assert.deepEqual(buildingLocations(bridged, "bridge", 45).ids, [45]);
+  for (const landing of [westLanding, eastLanding]) {
+    assert.equal(isBridgeLanding(bridged, landing), true);
+    assert.equal(buildingLocations(bridged, "house", landing).reason, "Keep this bridge landing clear.");
+  }
+  assert.equal(requiresBridge(bridged, eastMeadow), false);
+  assert.ok(buildingLocations(bridged, "house").ids.includes(eastMeadow));
+  const expanded = build(bridged, eastMeadow, "house");
+  const saved = serializeGame(expanded);
+  assert.equal(JSON.parse(saved).mapVersion, MAP_VERSION);
+  assert.deepEqual(deserializeGame(saved), expanded);
+
+  const blockedLanding = JSON.parse(saved);
+  blockedLanding.progress.buildings[eastLanding] = { type: "house", sown: false };
+  assert.throws(() => deserializeGame(JSON.stringify(blockedLanding)), /not a supported/);
+  delete blockedLanding.progress.buildings[eastLanding];
+  delete blockedLanding.progress.buildings[crossing];
+  assert.throws(() => deserializeGame(JSON.stringify(blockedLanding)), /not a supported/);
+});
+
+test("old valleys preserve terrain and existing east-bank buildings when roads disappear", () => {
+  const fresh = createInitialGameState(42, "open-ended");
+  const legacy = JSON.parse(serializeGame(fresh));
+  legacy.mapVersion = 1;
+  legacy.progress.buildings[16] = { type: "field", sown: true };
+  legacy.progress.assignments[16] = true;
+  const imported = deserializeGame(JSON.stringify(legacy));
+  assert.equal(imported.valley.start, fresh.valley.start);
+  assert.equal(fresh.valley.tiles[456].terrain, "forest");
+  assert.equal(imported.valley.tiles[456].terrain, "meadow");
+  assert.ok(imported.valley.tiles.every(tile => !Object.hasOwn(tile, "road")));
+  assert.deepEqual(imported.buildings[16], { type: "field", sown: true });
+  assert.equal(isStaffed(imported, 16), true);
+  assert.equal(requiresBridge(imported, 17), true);
+  assert.equal(buildingLocations(imported, "field", 17).reason, "Build a bridge to reach the east bank.");
+
+  const bridged = build(imported, 14, "bridge");
+  const saved = serializeGame(bridged);
+  assert.equal(JSON.parse(saved).mapVersion, 1);
+  assert.deepEqual(deserializeGame(saved), bridged);
 });
 
 test("the build catalogue explains why an unaffordable structure is unavailable", () => {

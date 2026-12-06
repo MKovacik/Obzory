@@ -1,5 +1,6 @@
 export const MAP_SIZE = 32;
-export const MAP_VERSION = 1;
+export const MAP_VERSION = 2;
+export type MapVersion = 1 | typeof MAP_VERSION;
 
 export const DIRECTIONS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]] as const;
 export type Terrain = "meadow" | "forest" | "hill" | "mountain" | "river" | "lake";
@@ -8,12 +9,12 @@ export interface Tile {
   r: number;
   terrain: Terrain;
   riverEdges?: readonly [number, number];
-  road?: boolean;
 }
 
 export interface Valley {
   tiles: Tile[];
   start: number;
+  version: MapVersion;
 }
 
 export function randomStep(state: number): number {
@@ -38,7 +39,25 @@ export function borders(tiles: readonly Tile[], index: number, terrain: Terrain)
 }
 
 export function buildable(tile: Tile): boolean {
-  return tile.terrain === "meadow" && !tile.road;
+  return tile.terrain === "meadow";
+}
+
+export function riverBank(tiles: readonly Tile[], index: number): "west" | "east" | undefined {
+  const tile = tiles[index];
+  if (!tile || tile.terrain === "river") return;
+  const row = tile.r * MAP_SIZE;
+  for (let id = row; id < row + MAP_SIZE; id++) {
+    if (tiles[id]?.terrain === "river") return index < id ? "west" : "east";
+  }
+}
+
+export function bridgeBanks(tiles: readonly Tile[], index: number): readonly [west: number, east: number] | undefined {
+  const tile = tiles[index];
+  if (tile?.terrain !== "river") return;
+  const west = indexAt(tile.q - 1, tile.r);
+  const east = indexAt(tile.q + 1, tile.r);
+  if (west === undefined || east === undefined || tiles[west]?.terrain !== "meadow" || tiles[east]?.terrain !== "meadow") return;
+  return [west, east];
 }
 
 export function findStart(tiles: Tile[], river: readonly number[]): number {
@@ -53,16 +72,16 @@ export function findStart(tiles: Tile[], river: readonly number[]): number {
   }
 
   const fallbackRow = startingRows.find(row => neighbors(tiles, river[row] - 1)
-    .filter(id => tiles[id].terrain !== "river" && !tiles[id].road).length >= 4)!;
+    .filter(id => tiles[id].terrain !== "river").length >= 4)!;
   const start = river[fallbackRow] - 1;
-  const land = [start, ...neighbors(tiles, start)].filter(id => tiles[id].terrain !== "river" && !tiles[id].road);
+  const land = [start, ...neighbors(tiles, start)].filter(id => tiles[id].terrain !== "river");
   for (const id of land) tiles[id].terrain = "meadow";
   const forest = land.at(-1)!;
   tiles[forest].terrain = "forest";
   return start;
 }
 
-export function generateValley(seed: number): Valley {
+export function generateValley(seed: number, version: MapVersion = MAP_VERSION): Valley {
   let rng = seed >>> 0;
   const roll = () => {
     rng = randomStep(rng);
@@ -103,16 +122,25 @@ export function generateValley(seed: number): Valley {
   }
 
   const start = findStart(tiles, river);
-  const roadStart = tiles[start].r - 3;
-  const roadQ = Math.min(...river.slice(roadStart, roadStart + 7).map(id => tiles[id].q)) - 4;
-  for (let r = roadStart; r < roadStart + 7; r++) {
-    const id = indexAt(roadQ, r);
-    if (id !== undefined && tiles[id].terrain !== "river") {
-      tiles[id].terrain = "meadow";
-      tiles[id].road = true;
+  if (version === 1) {
+    // Keep the original terrain under the former road for saved valleys.
+    const roadStart = tiles[start].r - 3;
+    const roadQ = Math.min(...river.slice(roadStart, roadStart + 7).map(id => tiles[id].q)) - 4;
+    for (let r = roadStart; r < roadStart + 7; r++) {
+      const id = indexAt(roadQ, r);
+      if (id !== undefined && tiles[id].terrain !== "river") tiles[id].terrain = "meadow";
+    }
+  } else {
+    // Keep an open crossing near the starting house without changing its adjacent land.
+    const startRow = tiles[start].r;
+    const nearby = river.slice(startRow - 2, startRow + 3).filter(id => id !== start + 1);
+    if (!nearby.some(id => bridgeBanks(tiles, id))) {
+      const crossing = river[startRow + 2];
+      tiles[crossing - 1].terrain = "meadow";
+      tiles[crossing + 1].terrain = "meadow";
     }
   }
-  return { tiles, start };
+  return { tiles, start, version };
 }
 
 export function worldPosition(tile: Tile): [number, number] {

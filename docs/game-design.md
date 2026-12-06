@@ -16,10 +16,14 @@ Historical mode tracks food, wood, stone, tools, dressed stone, and households. 
 
 Wood is both a building material and winter fuel. A field near the river can provide a better harvest and face a greater risk of flooding. The two-winter scenario shows how household count and food and wood reserves contributed to the result. [Construction and economy](https://github.com/MKovacik/Obzory/issues/6) · [Seasonal cycle](https://github.com/MKovacik/Obzory/issues/7)
 
+For future production chains, the map should show the work that supplies the settlement and the reasons that work stops. Forest management is the first proposed example of how land, labor, transport, and storage can create a recurring decision. [Living settlements and production chains](living-settlements.md)
+
 ## Seasonal events
 
 Each season change draws exactly three favorable and three adverse events. The season, terrain, and state of the settlement determine which events are eligible. General events fill any gaps in the draw. Events do not repeat within the same draw, and at most one is severe. The overview shows every effect and lets the player respond to one or two of the events. Loading a saved game preserves the existing draw and any pending choices. [Event rules](https://github.com/MKovacik/Obzory/issues/8)
 
 ## Map
 
-The prototype starts with a 32 × 32 hex map. Each map has a continuous river, meadows, forests, hills, and mountains. A lake is optional. The starting area needs buildable land, fertile soil, and access to wood. Different resource layouts should encourage different opening decisions. A seed and generator version reproduce the terrain and starting location. [Map generation](https://github.com/MKovacik/Obzory/issues/4)
+The prototype starts with a 32 × 32 hex map. Each map has a wide, continuous river, meadows, forests, hills, and mountains. A lake is optional. The settlement starts on the west bank and needs a bridge to build on the east bank. The starting area has buildable land, fertile soil, access to wood, and a possible bridge crossing. A seed and generator version reproduce the terrain and starting location. [Map generation](https://github.com/MKovacik/Obzory/issues/4)
+
+Deer and berry bushes appear in open areas beside woods. They are scenery for the current prototype. Foraging and hunting are proposals in the food design. [Food production and winter reserves](food-production.md)

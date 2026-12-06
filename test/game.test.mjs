@@ -296,9 +296,9 @@ test("production prioritizes workshops by hex, trades when short, and pauses qua
   assert.equal(buildingStatus(state, market), "Ready to trade 1 tool for 4 food");
   const next = end(state);
   const stock = next.report.stock;
-  assert.deepEqual(stock.opening, { food: 0, wood: 1, stone: 0, tools: 0 });
-  assert.deepEqual(stock.production, { food: 4, wood: 0, stone: 2, tools: 1 });
-  assert.deepEqual(stock.consumption, { food: 2, wood: 1, stone: 1, tools: 1 });
+  assert.deepEqual(stock.opening, { food: 0, wood: 1, stone: 0, tools: 0, blocks: 0 });
+  assert.deepEqual(stock.production, { food: 4, wood: 0, stone: 2, tools: 1, blocks: 0 });
+  assert.deepEqual(stock.consumption, { food: 2, wood: 1, stone: 1, tools: 1, blocks: 0 });
   for (const key of RESOURCE_KEYS) {
     assert.equal(stock.closing[key], next[key]);
     assert.equal(stock.closing[key], stock.opening[key] + stock.production[key] - stock.consumption[key] + stock.events[key]);
@@ -308,8 +308,8 @@ test("production prioritizes workshops by hex, trades when short, and pauses qua
   assert.equal(buildingStatus(winter, quarry), "Idle in winter");
   assert.equal(buildingStatus(winter, first), "Idle in winter");
   const thaw = end(winter).report.stock;
-  assert.deepEqual(thaw.production, { food: 4, wood: 0, stone: 0, tools: 0 });
-  assert.deepEqual(thaw.consumption, { food: 4, wood: 4, stone: 0, tools: 1 });
+  assert.deepEqual(thaw.production, { food: 4, wood: 0, stone: 0, tools: 0, blocks: 0 });
+  assert.deepEqual(thaw.consumption, { food: 4, wood: 4, stone: 0, tools: 1, blocks: 0 });
   const stocked = { ...state, food: 8 };
   assert.equal(buildingStatus(stocked, market), "Food reserve is sufficient");
   assert.equal(end(stocked).report.stock.consumption.tools, 0);
@@ -370,7 +370,7 @@ test("a settlement can establish a township and survive the two winters on seed 
   state = end(state);
   assert.equal(state.outcome, "success");
   assert.equal(state.winterShortages, 0);
-  assert.deepEqual(state.report.stock.closing, { food: 18, wood: 11, stone: 1, tools: 1 });
+  assert.deepEqual(state.report.stock.closing, { food: 18, wood: 11, stone: 1, tools: 1, blocks: 0 });
   assert.deepEqual(deserializeGame(serializeGame(state)), state);
 });
 

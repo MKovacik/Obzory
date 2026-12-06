@@ -37,6 +37,10 @@
           <button type="button" class="resource" data-resource="tools" aria-haspopup="dialog">
             <img class="resource-icon" alt="" hidden /><span>Tools</span><strong id="tools"></strong>
           </button>
+          <button type="button" class="resource" data-resource="blocks" aria-haspopup="dialog" aria-labelledby="blocks-label blocks">
+            <img class="resource-icon" alt="" hidden /><span aria-hidden="true">Blocks</span>
+            <span class="visually-hidden" id="blocks-label">Dressed stone</span><strong id="blocks"></strong>
+          </button>
           <button type="button" class="resource" data-resource="households" aria-haspopup="dialog">
             <img class="resource-icon" alt="" hidden /><span>Households</span><strong id="households"></strong>
           </button>
@@ -59,7 +63,7 @@
 
       <section class="map-panel" id="tile-panel" aria-labelledby="tile-title" hidden>
         <header class="panel-header">
-          <h2 id="tile-title">Selected tile</h2>
+          <h2 id="tile-title" tabindex="-1">Selected tile</h2>
           <button type="button" id="close-tile" aria-label="Close tile details">×</button>
         </header>
         <p id="tile-confirmation" class="tile-confirmation" hidden></p>
@@ -101,6 +105,20 @@
             <h2 id="city-title" tabindex="-1">City overview</h2>
             <form method="dialog"><button type="submit" aria-label="Close city overview">×</button></form>
           </div>
+          <dl class="city-facts">
+            <div><dt>Settlement stage</dt><dd class="city-value" id="city-stage"></dd><dd id="city-milestone"></dd></div>
+            <div><dt>Housing occupied</dt><dd class="city-value" id="city-occupancy"></dd><dd id="city-housing"></dd></div>
+            <div><dt>Work points left</dt><dd class="city-value" id="city-work"></dd><dd id="city-next-work"></dd></div>
+          </dl>
+          <section id="city-growth" class="city-growth" aria-labelledby="city-growth-title" hidden>
+            <h3 id="city-growth-title">Grow into a city</h3>
+            <p id="city-growth-description"></p>
+            <ul id="city-growth-checks" class="upgrade-checks" aria-label="Town Hall II requirements"></ul>
+            <div class="city-growth-actions">
+              <p id="city-growth-winters"></p>
+              <button type="button" id="city-show-town-hall">Go to Town Hall</button>
+            </div>
+          </section>
           <section id="city-workforce" class="city-workforce" aria-labelledby="city-workforce-title">
             <div class="city-workforce-heading">
               <h3 id="city-workforce-title">Workers</h3>
@@ -123,12 +141,8 @@
               </table>
             </div>
           </section>
-          <dl class="city-facts">
-            <div><dt>Settlement stage</dt><dd class="city-value" id="city-stage"></dd><dd id="city-milestone"></dd></div>
-            <div><dt>Occupied houses</dt><dd class="city-value" id="city-occupancy"></dd><dd id="city-housing"></dd></div>
-            <div><dt>Work points left</dt><dd class="city-value" id="city-work"></dd><dd id="city-next-work"></dd></div>
-          </dl>
-          <p id="city-goal" class="objective"></p>
+          <p id="city-goal" class="objective" hidden></p>
+          <p id="city-construction-announcement" class="visually-hidden" role="status"></p>
           <section aria-labelledby="city-stock-title">
             <h3 id="city-stock-title">In storage</h3>
             <dl class="city-stock" id="city-stock"></dl>
@@ -176,7 +190,7 @@
           <p id="report-construction" class="tile-confirmation" hidden></p>
           <section id="season-report"></section>
           <form method="dialog" class="dialog-actions">
-            <button type="submit" class="primary">Back to map</button>
+            <button type="submit" id="report-back" class="primary">Back to map</button>
           </form>
         </div>
       </dialog>
@@ -197,12 +211,18 @@
             <h2 id="menu-title">Game menu</h2>
             <form method="dialog"><button type="submit" aria-label="Close game menu">×</button></form>
           </div>
+          <p id="current-game-mode" class="game-mode-current"></p>
           <div class="save-tools">
             <button type="button" id="export-save">Export save</button>
             <button type="button" id="choose-save">Import save</button>
             <input id="import-save" type="file" accept=".json,application/json" hidden />
           </div>
           <form id="new-valley">
+            <label for="game-mode">New valley mode</label>
+            <select id="game-mode">
+              <option value="open-ended">Open-ended settlement</option>
+              <option value="scenario">Two-winter challenge</option>
+            </select>
             <label for="seed">Valley seed</label>
             <div class="seed-control">
               <input id="seed" type="number" min="0" max="4294967295" step="1" required />

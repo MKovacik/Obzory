@@ -1,6 +1,6 @@
 # Historical settlement economy
 
-The player balances winter reserves against growing the settlement. The two-winter scenario keeps its village survival goal. Reaching Township is an optional progression goal within the same scenario. A full-size city is outside this scenario.
+The player balances winter reserves against growing the settlement. Both open-ended play and the two-winter scenario use these progression rules. The two-winter scenario keeps its village survival goal. [Growth rules and roadmap](settlement-growth.md)
 
 ## Progression
 
@@ -8,15 +8,16 @@ The player balances winter reserves against growing the settlement. The two-wint
 | --- | --- | --- |
 | Homestead | One household | House, field, logging site, granary, and well are available from the start. |
 | Village | At least two households | Build a quarry to establish a stone supply. A quarry unlocks the watermill and workshop. A workshop unlocks the market. |
-| Township | Town Hall completed | Build the Town Hall once three households have arrived and the market exists. It adds one work point to future seasons. |
+| Township | Town Hall I completed | Build the Town Hall once three households have arrived and the market exists. It adds one work point to future seasons. |
+| City | Town Hall II completed | Upgrade the existing Town Hall after raising four households, improving a house, and fully feeding and heating the settlement through at least one winter. Unlock Masonry and add one more work point to future seasons. |
 
-One house provides room for one household. Outside winter, up to one household moves in when a house is free and at least five food remains after meals. The threshold counts households that have arrived. Work points and stage requirements can be read in the settlement overview.
+House I provides room for one household. House II doubles that capacity on the same hex. Outside winter, up to one household moves in when room is available and at least five food remains after meals. Civic population requirements count households that have arrived. Work points and stage requirements appear in City.
 
 ## Construction and operation
 
 All buildings occupy an empty meadow hex. The road and other buildings occupy their hexes. Adjacency means sharing a hex edge. Building cards show the cost, benefit, and the condition that prevents construction. When the player selects a site first, the card evaluates that site and places the building there. The general catalogue lets the player choose a building and then a highlighted site.
 
-Fields, logging sites, quarries, watermills, workshops, and markets require one worker for the work listed below. Manage staffing and check the seasonal forecast in City. [Workforce rules](settlement-workforce.md)
+Fields, logging sites, quarries, watermills, workshops, markets, and masonry sites require one worker for the work listed below. Manage staffing and check the seasonal forecast in City. [Workforce rules](settlement-workforce.md)
 
 | Building | Work | Wood | Stone | Tools | Availability and operation |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -29,33 +30,35 @@ Fields, logging sites, quarries, watermills, workshops, and markets require one 
 | Watermill | 3 | 3 | 2 | 0 | Village with a quarry. Build beside both a river and an existing field. Each sown field adjacent to a watermill gains 2 food at the autumn harvest, once per field. |
 | Workshop | 3 | 3 | 2 | 0 | Village with a quarry. Each workshop converts 1 wood and 1 stone into 1 tool at the end of spring, summer, and autumn when inputs are available. |
 | Market | 3 | 4 | 0 | 1 | Village with a workshop. One per settlement. At each season end, if food reserves are below 4 food per household before meals, trades 1 available tool for 4 food. |
-| Town Hall | 4 | 4 | 3 | 0 | Three households and a market. One per settlement. Adds 1 work point from the following season. |
+| Town Hall I | 4 | 4 | 3 | 0 | Three households and a market. One per settlement. Adds 1 work point from the following season. |
+| Masonry | 3 | 3 | 3 | 0 | City. Outside winter, turns 2 stone and 1 tool into 2 dressed stone after the emergency market. |
 
-Quarries and workshops pause in winter. Quarries, workshops, and watermills can be built more than once. Granary, well, and logging benefits apply once per affected settlement or forest tile, as specified above. The settlement overview shows what each building contributes and whether it is waiting for its season, input, or another condition.
+Quarries, workshops, and masonry sites pause in winter. Quarries, workshops, watermills, and masonry sites can be built more than once. Granary, well, and logging benefits apply once per affected settlement or forest tile, as specified above. The settlement overview shows what each building contributes and whether it is waiting for its season, input, or another condition.
 
 Two production chains give the player choices. Quarry stone can go into a river mill to improve a reliable autumn harvest, or into workshops to make tools. Tools unlock a market and then support emergency food trade. A prosperous settlement can invest further in spare housing and a Town Hall. Both chains compete for wood that also heats homes in winter.
 
 ## Work points
 
-At season start, the budget is 6 in spring, summer, and autumn or 5 in winter. Add 1 for the second household, 1 for the third, and 1 if the Town Hall exists. The maximum is 9. The bonus starts at the next season reset when a household arrives or a Town Hall is built.
+At season start, the budget is 6 in spring, summer, and autumn or 5 in winter. Add 1 for the second household, 1 for the third, and 1 or 2 depending on the level of the Town Hall. The bonus starts at the next season reset when a household arrives or the Town Hall is built or upgraded.
 
 | Households | Spring, summer, autumn | Winter |
 | --- | ---: | ---: |
 | 1 | 6 | 5 |
 | 2 | 7 | 6 |
 | 3 or more | 8 | 7 |
-| 3 or more with Town Hall | 9 | 8 |
+| 3 or more with Town Hall I | 9 | 8 |
+| 4 or more with Town Hall II | 10 | 9 |
 
 An opening of six points supports up to three small building actions or fewer builds with room to gather and respond to events. Winter has fewer construction actions available, so players benefit from preparing in autumn. Gathering wood and responding to an event each cost one point. Points expire when the player advances early. An action using the last point still asks for confirmation, then advances the season once.
 
 ## Season order and settlement overview
 
 1. Record supplies as the opening balance after the player's final action.
-2. Resolve field harvest and mill bonuses, then harvest storage loss. Quarries add stone in eligible seasons. Workshops can use that stone in the same transition. Resolve workshops in hex index order if supplies run short. The market checks the food reserve after production and storage loss, before meals.
+2. Resolve quarries, then workshops using the available stone. Resolve field harvest, mill bonuses, and storage loss. The market checks the food reserve before meals. Masonry uses remaining stone and tools. Workshops and masonry sites each resolve in ascending hex index order.
 3. Pay meals and winter heat. Each household consumes 1 food in other seasons, or 2 food and 2 wood in winter. Check new households and winter shortages.
 4. Unless the scenario has ended, advance the calendar, reset the work budget, sow new spring fields, and apply the three favorable and three adverse incoming events.
 5. Show what entered and left storage, the opening and closing quantities, and the signed change for each resource. Event responses and other actions performed after the report use the current balance displayed in the settlement overview.
 
-The settlement overview lists current supplies, remaining work, households and housing, and what each building is doing. The season report records the transition. Older saved reports can be read as originally recorded. Existing saves preserve their current season and remaining work points. Unrecorded stone and tools start at zero and the new work budget applies at the next season reset.
+The settlement overview lists current supplies, remaining work, households and housing, and what each building is doing. The season report records the transition. Existing saves preserve their current season, remaining work points, and previously recorded movements. Unrecorded materials start at zero. Work-point bonuses apply at the next season reset.
 
 Before a transition, the confirmation shows the projected food and wood left after the action, production, meals, and heating. Autumn also shows the reserve needed for winter. Incoming random events are resolved on confirmation. The Report button keeps the number of pending responses visible until the player takes them or advances.

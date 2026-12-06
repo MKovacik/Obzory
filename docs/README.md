@@ -1,6 +1,9 @@
 # Project documentation
 
 - [Game design](game-design.md) covers the prototype goals, seasonal turns, settlement economy, events, and map generation.
+- [Historical growth from homestead to city](settlement-growth.md) defines growth stages, upgrades, open-ended play, and the next design milestones.
+- [Settlement growth research](research-settlement-growth.md) compares housing, civic tiers, land expansion, and continued play across city builders.
+- [City governance research](research-city-governance.md) explores public services, taxes, the treasury, and policies for a mayor and council.
 - [Historical settlement economy](settlement-economy.md) specifies building costs, unlocks, production chains, work budgets, and the seasonal stock ledger.
 - [Settlement workforce](settlement-workforce.md) explains assigning workers, active building effects, the forecast, and save migration.
 - [Historical playtest iterations](settlement-playtest.md) records the observed friction and verification for five gameplay adjustments.

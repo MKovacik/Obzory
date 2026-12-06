@@ -2,19 +2,19 @@
 
 ## Historical prototype
 
-The player starts with a small settlement in a Central European valley. The first playable scene lets them build a house, establish a field, and reach the first season change. The full prototype spans two in-game years and checks after the second winter whether the settlement survived and became self-sufficient. The longer-term game follows the settlement from village to town and eventually to a city. Today and Future are planned modes. [Prototype scope](https://github.com/MKovacik/Obzory/issues/1)
+The player starts with a small settlement in a Central European valley. The first playable scene lets them build a house, establish a field, and reach the first season change. New valleys default to open-ended play. The optional two-winter challenge checks at the end of the second winter whether the settlement survived and became self-sufficient. Today and Future are planned modes. [Historical growth rules](settlement-growth.md)
 
 ## Seasonal turns
 
-The year runs through spring, summer, autumn, and winter. The initial budget is six work points from spring through autumn and five in winter. Growing to two and three households and building the Town Hall can each add one point. Gathering wood costs one point. Construction costs two to four points plus any required materials. [Work-point budgets and building rules](settlement-economy.md)
+The year runs through spring, summer, autumn, and winter. The initial budget is six work points from spring through autumn and five in winter. Growing to two and three households and each level of the Town Hall can add one point. Gathering wood costs one point. Construction costs two to four points plus any required materials. [Work-point budgets and building rules](settlement-economy.md)
 
 Spending the last point advances the season. The player can see in advance when an action will end the season and can also advance with points left over. The game accounts for the outgoing season's production and consumption, then restores work points for the next season. [Construction and economy](https://github.com/MKovacik/Obzory/issues/6) · [Seasonal cycle](https://github.com/MKovacik/Obzory/issues/7)
 
 ## Settlement economy
 
-Historical mode tracks food, wood, stone, tools, and households. A homestead can grow into a village with a quarry, mills, and workshops, then become a township by building a market and Town Hall. Housing, winter reserves, seasonal production, and placement determine how quickly the settlement can grow. [Progression and production rules](settlement-economy.md)
+Historical mode tracks food, wood, stone, tools, dressed stone, and households. A homestead can grow into a village with a quarry, mills, and workshops, then become a township by building a market and Town Hall. Improved housing and a fully supplied winter help unlock the Town Hall upgrade that earns City status. Housing, winter reserves, seasonal production, and placement determine how quickly the settlement can grow. [Progression and production rules](settlement-economy.md)
 
-Wood is both a building material and winter fuel. A field near the river can provide a better harvest and face a greater risk of flooding. At the end of the prototype, the player can see how occupied houses and reserves of food and wood contributed to the result. [Construction and economy](https://github.com/MKovacik/Obzory/issues/6) · [Seasonal cycle](https://github.com/MKovacik/Obzory/issues/7)
+Wood is both a building material and winter fuel. A field near the river can provide a better harvest and face a greater risk of flooding. The two-winter scenario shows how household count and food and wood reserves contributed to the result. [Construction and economy](https://github.com/MKovacik/Obzory/issues/6) · [Seasonal cycle](https://github.com/MKovacik/Obzory/issues/7)
 
 ## Seasonal events
 

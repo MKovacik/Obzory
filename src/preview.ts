@@ -6,7 +6,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import atlas from "./assets/kaykit/hexagons_medieval.png?inline";
 import { loadActivityModels } from "./activity-models.ts";
-import { RESOURCE_KEYS, type BuildingType, type GameState } from "./game.ts";
+import { RESOURCE_KEYS, type Building, type BuildingType, type GameState } from "./game.ts";
 import { MAP_SIZE, worldPosition, type Tile } from "./map.ts";
 import { createMapActivity } from "./map-activity.ts";
 
@@ -15,12 +15,22 @@ const buildings: Record<BuildingType, string> = {
   house: "building_home_A_red", field: "building_grain", logging: "building_lumbermill_red",
   granary: "building_home_B_yellow", well: "building_well_red",
   quarry: "building_mine_yellow", watermill: "building_watermill_blue", workshop: "building_blacksmith_red",
-  market: "building_market_green", townHall: "building_tavern_blue",
+  market: "building_market_green", townHall: "building_tavern_blue", masonry: "building_blacksmith_yellow",
 };
+const upgradedBuildings = { "house-2": "building_home_B_red", "townHall-2": "building_castle_blue" };
 const resources = {
   "work-points": "wheelbarrow", food: "sack", wood: "resource_lumber", stone: "resource_stone",
-  tools: "crate_A_big", households: buildings.house,
+  tools: "crate_A_big", blocks: "fence_stone_straight", households: buildings.house,
 };
+
+function buildingModel(building: Building): string {
+  if (building.type === "field" && !building.sown) return "building_dirt";
+  if (building.level === 2) {
+    if (building.type === "house") return upgradedBuildings["house-2"];
+    if (building.type === "townHall") return upgradedBuildings["townHall-2"];
+  }
+  return buildings[building.type];
+}
 
 export interface PlacementPreview {
   building: BuildingType;
@@ -53,7 +63,7 @@ function renderThumbnails(renderer: WebGLRenderer, models: ReadonlyMap<string, M
     return renderer.domElement.toDataURL();
   }
 
-  const cards = new Map(Object.entries(buildings).map(([type, name]) => [type, snapshot(name, true)]));
+  const cards = new Map(Object.entries({ ...buildings, ...upgradedBuildings }).map(([type, name]) => [type, snapshot(name, true)]));
   const icons = new Map(Object.entries(resources).map(([type, name]) => [type, snapshot(name, false)]));
   return { cards, icons };
 }
@@ -97,7 +107,9 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
       if (!geometry) throw new Error(`KayKit model parts cannot be combined: ${path}`);
       mesh = new Mesh(geometry, mesh.material);
     }
-    models.set(path.split("/").at(-1)!.replace(".gltf", ""), mesh);
+    const name = path.split("/").at(-1)!.replace(".gltf", "");
+    if (name === upgradedBuildings["townHall-2"]) mesh.geometry.scale(.72, .72, .72);
+    models.set(name, mesh);
   }));
   const thumbnails = renderThumbnails(renderer, models);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -268,7 +280,7 @@ export async function mountPreview(canvas: HTMLCanvasElement, select: (id: numbe
     if (previousState?.buildings !== state.buildings) {
       clear(settlement);
       place(settlement, Object.entries(state.buildings).map(([id, building]) => ({
-        id: Number(id), angle: 0, name: building.type === "field" && !building.sown ? "building_dirt" : buildings[building.type],
+        id: Number(id), angle: 0, name: buildingModel(building),
       })), state);
     }
 
